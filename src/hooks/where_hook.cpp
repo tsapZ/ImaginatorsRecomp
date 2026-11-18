@@ -92,8 +92,27 @@ std::vector<std::filesystem::path> SlotFiles() {
   return out;
 }
 
-// The story levels finished between two versions of a slot save, told to the run. No Soul Gems from the
-// save yet (the run gets them from the Soul Gem movies).
+// Soul Gems from the slot save (2026-11-18): the game saves the slot right after a pickup, and this game's
+// own gems are the second field of the slot's CCollectibleTrackerSystemSlotSaveData, a 41-bit mask (portal/
+// vv_save.h ReadVvTrackerBits): bit b is place 153 + b of the game's SoulGems tracker list (permanent.pak,
+// LooseData/CollectibleTrackers.igz, 194 places for all games' Skylanders). Found with two scripted pickups
+// in level_501 on copies of the owner's save: CopyCat's gem set bit 12 (place 165), Dr. Krankcase's bit 17
+// (place 170); the owner's own slot has 19 (Weed Whacker, level_508's gem) and 37 (the Sorcerer class).
+// Named by their Soul Gem movies (archives\SG_<name>.bk2, as SoulGemOf): the Senseis by the list's names,
+// the ten class gems (CYOS_Archer ... CYOS_Thrown) by their classes' movies. Reads only.
+const std::vector<std::string_view> kGemMovies = {
+    "Cyclone",     "Atmosfear",   "BadJuju",        "TriTip",        "Boulderella", "GoldenQueen", "Ember",
+    "Barrage",     "TaeKwonCrow", "KingPen",        "Aquamarine",    "GraveClobber", "CopyCat",    "Scapegoat",
+    "Painyatta",   "ScreenShot",  "ChainReaction",  "DrKrankcase",   "AwesomeBlossom", "WeedWhacker",
+    "ChompyMage",  "GrimCleaver", "Viper",          "Wolfgang",      "FlashDash",   "BlasterTron", "DarkStar",
+    "HoodSickle",  "KaosSensei",  "Cortex",         "CrashBandicoot",
+    // CYOS_Archer, _Bazooka, _Blades, _Club, _Doubler, _Fist, _Mage, _Pistol, _Sword, _Thrown
+    "Bowslinger",  "Bazooker",    "Swashbuckler",   "Smasher",       "Sentinel",    "Brawler",     "Sorcerer",
+    "Quickshot",   "Knight",      "Ninja",
+};
+
+// The story levels finished between two versions of a slot save, told to the run, and the Soul Gems
+// found between them (the run's names, as the Soul Gem movies give them).
 std::vector<std::string> SaveFinds(std::span<const uint8_t> before, std::span<const uint8_t> after) {
   for (const std::string& zone : skylanders::portal::VvZonesFinished(before, after, kFinishedField)) {
     const bool story = std::find(kStoryLevels.begin(), kStoryLevels.end(), zone) != kStoryLevels.end() ||
@@ -101,7 +120,14 @@ std::vector<std::string> SaveFinds(std::span<const uint8_t> before, std::span<co
     REXLOG_INFO("Level finished (the save): {}{}", zone, story ? "" : " (not a story level)");
     if (story) skylanders::LevelFinished(zone);
   }
-  return {};
+  std::vector<std::string> gems;
+  for (const uint32_t bit : skylanders::portal::VvTrackerBitsNew(
+           before, after, 0, uint32_t(kGemMovies.size()), "CCollectibleTrackerSystemSlotSaveData", 1)) {
+    std::string name = SoulGemOf("SG_" + std::string(kGemMovies[bit]) + ".bk2");
+    REXLOG_INFO("Soul Gem found (the save): {}", name);
+    gems.push_back(std::move(name));
+  }
+  return gems;
 }
 
 }  // namespace
