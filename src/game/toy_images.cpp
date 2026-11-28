@@ -18,15 +18,19 @@
 //      materialInstances/ToyCollection/<Material>.igz; the external name in the "image" namespace
 //      is the texture ("GuiStandard_diffuse,textures@!ui!Collections!...!Collections_ChopChop`tga,
 //      101"), stored in the same archive as textures/<that name>.igz. Its igImage2 is the icon,
-//      88x88 DXT5, stored upside down (as Trap Team's portraits; first shown upside down in the
-//      menu, seen by the owner 2026-10-21), so it is flipped when it is read.
-// 88x88 is all the disc has of most figures (their HUD portraits, ui/HealthHud_2015/Portraits,
-// are the same size; the bios' full-screen pictures their toy data names, <Name>_FullScreen_
-// materials, are not on the Xbox 360 disc). Some have a sharper copy: the collection tracker's
-// CollectibleTrackerIcons.pak holds 128x128 ones (the same pictures) of 49 characters, SuperChargers' and this game's senseis
-// (counted 2026-10-21), "textures/ColorMap,textures@!ui!Collections!ToyInventoryIcons!<path>`tga,
-// 111.igz" for a material's "GuiStandard_diffuse,...!ToyInventoryIcons!<path>`tga,101", and those
-// are taken instead. The menu shows an icon about twice as large as 88 (more at 4K), where the
+//      stored upside down (as Trap Team's portraits; first shown upside down in the menu, seen by
+//      the owner 2026-10-21), so it is flipped when it is read. On this disc it is 172x172
+//      (2026-11-28: the log line names Bowser's; Chop Chop's, Ro-Bow's, Crash's and Cortex's
+//      textures are the same size in the archive).
+// The collection tracker's CollectibleTrackerIcons.pak holds a second copy of 49 of them,
+// SuperChargers' and this game's senseis ("textures/ColorMap,textures@!ui!Collections!
+// ToyInventoryIcons!<path>`tga,111.igz" for a material's "GuiStandard_diffuse,...!ToyInventory
+// Icons!<path>`tga,101"). In SuperChargersRecomp, whose own icons are 88x88, that copy is the
+// sharper one (128x128); here it is 64x64, and taking it whenever it was there made those 49
+// soft (Core of Light #171: Ro-Bow, Chain Reaction, ... blurry at 4K, Crash and Cortex, without a
+// tracker copy, sharp). So the tracker's copy is taken only when it is the larger picture; the
+// log line after loading counts both cases (2026-11-28: 0 from the tracker, 49 kept their own).
+// The menu shows an icon larger than the picture (more at 4K), where the
 // GPU's bilinear filter makes it soft. So the first time the menu asks for an icon it is enlarged
 // 2x with a Lanczos-3 filter (sharper edges, on premultiplied alpha so the round edge stays clean)
 // and kept that way: 120 to 260 KB per icon on screen instead of 70 MB for all of them at start.
@@ -406,6 +410,7 @@ std::unordered_map<uint32_t, std::string> GermanNames(const ToyMap& toys) {
 
 // The tracker's sharper icons by their path under ToyInventoryIcons ("2015Characters!AirLock").
 using SharpMap = std::unordered_map<std::string, size_t>;
+int g_icons_from_tracker = 0, g_icons_own_larger = 0;  // for the log line, Load() only
 SharpMap IndexSharpIcons(const IgaArchive& archive) {
   SharpMap sharp;
   for (size_t i = 0; i < archive.size(); ++i) {
@@ -457,8 +462,20 @@ void IndexIcons(const IgaArchive& archive, IconMap& icons, const IgaArchive* tra
       if (ext->second != kImageNamespace) continue;
       auto texture = textures.find(ext->first);
       if (texture == textures.end()) break;
-      auto image = SharpIcon(tracker, sharp, ext->first);
-      if (!image) image = ReadPicture(archive, texture->second);
+      // The tracker's copy only when it is the larger one: this game's own senseis have a bigger
+      // collection icon than their tracker copy (Core of Light #171: Ro-Bow, Chain Reaction, ...
+      // soft at 4K, Crash and Cortex, without a tracker copy, sharp).
+      auto image = ReadPicture(archive, texture->second);
+      auto tracker_image = SharpIcon(tracker, sharp, ext->first);
+      if (tracker_image && (!image || tracker_image->width > image->width)) {
+        image = std::move(tracker_image);
+        ++g_icons_from_tracker;
+      } else if (tracker_image) {
+        if (++g_icons_own_larger == 1) {
+          REXLOG_INFO("Toy images: {} keeps its own {}x{} icon over the tracker's {}x{}", material,
+                      image->width, image->height, tracker_image->width, tracker_image->height);
+        }
+      }
       if (image) icons[material] = std::move(image);
       break;
     }
@@ -612,6 +629,8 @@ void Load(std::filesystem::path rom) {
               "{} German names, in {} ms", toy_count, variants, icon_count - symbols, symbols,
               class_count, name_count,
               std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count());
+  REXLOG_INFO("Toy images: {} icons from the tracker's copy, {} kept their own larger one",
+              g_icons_from_tracker, g_icons_own_larger);
 }
 
 // The first time an icon is asked for, it is enlarged (see the top of this file). g_mutex held.
