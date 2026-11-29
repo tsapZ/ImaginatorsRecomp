@@ -812,3 +812,12 @@ above and docs/roadmap.md.
 ## 2026-11-28: shared libraries
 
 - The portal menu next to a real swapper half; the trap light's log; Vulkan's card pick by kind.
+
+## 2026-11-29: the launcher's pictures anew
+
+- The figure pictures this game leaves for Core of Light (Documents\Skylanders\Pictures\Imaginators) were
+  written once and kept, so the softer ones from before 0.7.0-beta.4 stayed in the launcher's profile picture
+  choice and on the game's card (Core of Light #171). The portal library's picture cache takes a pictures
+  version now (skylanders-portal 79aa989); this game passes 2, and pictures written before are written anew
+  once. Checked by script on a folder from an older version: 591 pictures written anew, the 100 that were
+  128x128 or 256x256 now 344x344 like the rest, pictures-version.txt says 2.
