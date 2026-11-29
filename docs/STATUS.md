@@ -821,3 +821,7 @@ above and docs/roadmap.md.
   version now (skylanders-portal 79aa989); this game passes 2, and pictures written before are written anew
   once. Checked by script on a folder from an older version: 591 pictures written anew, the 100 that were
   128x128 or 256x256 now 344x344 like the rest, pictures-version.txt says 2.
+
+## 2026-11-29: shared libraries
+
+- All six: SDK fixes from upstream (fewer hitches while shaders build on D3D12, a crash with protected memory pages, XMA music loops, textures the game changed before they were watched) and controllers: the game hears when one comes or goes, and 'press A to join' takes any controller's A.
