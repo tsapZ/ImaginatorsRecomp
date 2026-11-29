@@ -12,16 +12,24 @@
 
 #include "hooks/where_hook.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <regex>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <rex/hook.h>
+#include <rex/logging.h>
 #include <rex/memory/utils.h>
 #include <rex/ppc/context.h>
 
 #include "dev/where.h"
+#include "portal/vv_save.h"
+#include "portal_rex/portal_menu.h"
+#include "portal_rex/run_rules.h"
 #include "portal_rex/soul_gems.h"
 
 namespace {
@@ -50,13 +58,88 @@ std::string SoulGemOf(std::string_view path) {
   return skylander.empty() ? std::string(name) : skylander;
 }
 
+// Story levels finished the first time, from the slot saves (Core of Light #71, portal/vv_save.h): a
+// zone's _storyModeHighestDifficulty goes from -1 to the difficulty when its level is finished the
+// first time. Imaginators keeps it in the CZoneInfoUserSession the zone points to (field 2).
+// Found 2026-11-17 in copies of the owner's saves before and after their first levels; the field names
+// from the game's meta objects (debug kit). Reads only.
+constexpr size_t kFinishedField = 2;
+// The story levels the run spreads the locked Skylanders over (the zones' last path part).
+const std::vector<std::string> kStoryLevels = {
+    "level_500", "level_501", "level_502", "level_503", "level_504", "level_505", "level_506", "level_507",
+    "level_508", "level_509", "level_510", "level_512",
+};
+// Zones that count when finished but aren't in that list: the final boss is a zone of
+// its own, and whether it is finished apart from level_512 isn't known; a listed level that never
+// finishes would keep Skylanders locked at the end.
+const std::vector<std::string> kAlsoLevels = {"finalbossbattle"};
+
+std::filesystem::path g_user_data;  // set before the game runs
+
+// The slot saves: <user data>\<profile>\41560930\00000001\<slot>\<slot>.xsg (not the options file).
+std::vector<std::filesystem::path> SlotFiles() {
+  std::vector<std::filesystem::path> out;
+  std::error_code ec;
+  for (const auto& profile : std::filesystem::directory_iterator(g_user_data, ec)) {
+    std::error_code ec2;
+    for (const auto& slot : std::filesystem::directory_iterator(profile.path() / "41560930" / "00000001", ec2)) {
+      const std::string name = slot.path().filename().string();
+      if (name.find("OPTIONS") != std::string::npos) continue;
+      const auto file = slot.path() / (name + ".xsg");
+      if (std::filesystem::is_regular_file(file, ec2)) out.push_back(file);
+    }
+  }
+  return out;
+}
+
+// Soul Gems from the slot save (2026-11-18): the game saves the slot right after a pickup, and this game's
+// own gems are the second field of the slot's CCollectibleTrackerSystemSlotSaveData, a 41-bit mask (portal/
+// vv_save.h ReadVvTrackerBits): bit b is place 153 + b of the game's SoulGems tracker list (permanent.pak,
+// LooseData/CollectibleTrackers.igz, 194 places for all games' Skylanders). Found with two scripted pickups
+// in level_501 on copies of the owner's save: CopyCat's gem set bit 12 (place 165), Dr. Krankcase's bit 17
+// (place 170); the owner's own slot has 19 (Weed Whacker, level_508's gem) and 37 (the Sorcerer class).
+// Named by their Soul Gem movies (archives\SG_<name>.bk2, as SoulGemOf): the Senseis by the list's names,
+// the ten class gems (CYOS_Archer ... CYOS_Thrown) by their classes' movies. Reads only.
+const std::vector<std::string_view> kGemMovies = {
+    "Cyclone",     "Atmosfear",   "BadJuju",        "TriTip",        "Boulderella", "GoldenQueen", "Ember",
+    "Barrage",     "TaeKwonCrow", "KingPen",        "Aquamarine",    "GraveClobber", "CopyCat",    "Scapegoat",
+    "Painyatta",   "ScreenShot",  "ChainReaction",  "DrKrankcase",   "AwesomeBlossom", "WeedWhacker",
+    "ChompyMage",  "GrimCleaver", "Viper",          "Wolfgang",      "FlashDash",   "BlasterTron", "DarkStar",
+    "HoodSickle",  "KaosSensei",  "Cortex",         "CrashBandicoot",
+    // CYOS_Archer, _Bazooka, _Blades, _Club, _Doubler, _Fist, _Mage, _Pistol, _Sword, _Thrown
+    "Bowslinger",  "Bazooker",    "Swashbuckler",   "Smasher",       "Sentinel",    "Brawler",     "Sorcerer",
+    "Quickshot",   "Knight",      "Ninja",
+};
+
+// The story levels finished between two versions of a slot save, told to the run, and the Soul Gems
+// found between them (the run's names, as the Soul Gem movies give them).
+std::vector<std::string> SaveFinds(std::span<const uint8_t> before, std::span<const uint8_t> after) {
+  for (const std::string& zone : skylanders::portal::VvZonesFinished(before, after, kFinishedField)) {
+    const bool story = std::find(kStoryLevels.begin(), kStoryLevels.end(), zone) != kStoryLevels.end() ||
+                       std::find(kAlsoLevels.begin(), kAlsoLevels.end(), zone) != kAlsoLevels.end();
+    REXLOG_INFO("Level finished (the save): {}{}", zone, story ? "" : " (not a story level)");
+    if (story) skylanders::LevelFinished(zone);
+  }
+  std::vector<std::string> gems;
+  for (const uint32_t bit : skylanders::portal::VvTrackerBitsNew(
+           before, after, 0, uint32_t(kGemMovies.size()), "CCollectibleTrackerSystemSlotSaveData", 1)) {
+    std::string name = SoulGemOf("SG_" + std::string(kGemMovies[bit]) + ".bk2");
+    REXLOG_INFO("Soul Gem found (the save): {}", name);
+    gems.push_back(std::move(name));
+  }
+  return gems;
+}
+
 }  // namespace
 
 namespace imaginatorsrecomp {
 
-void InstallWhere() {
+void InstallWhere(const std::filesystem::path& user_data_root) {
   skylanders::dev::WatchLevelArchives(&LevelOfArchive);
   skylanders::WatchSoulGems(&SoulGemOf);
+  g_user_data = user_data_root;
+  skylanders::run::SetStoryLevels(kStoryLevels);
+  skylanders::WatchSoulGemSaves(&SlotFiles, &SaveFinds);
 }
 
 }  // namespace imaginatorsrecomp
