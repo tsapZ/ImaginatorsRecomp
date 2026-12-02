@@ -101,6 +101,7 @@
 #include "portal_rex/menu_draw.h"
 #include "portal/figure_catalog.h"
 #include "portal_rex/portal_menu.h"
+#include "portal_rex/run_rules.h"
 
 namespace imaginatorsrecomp {
 
@@ -679,6 +680,25 @@ std::optional<skylanders::FigureTrait> CrystalTrait(uint16_t id, uint16_t varian
   return std::nullopt;
 }
 
+// A creation crystal's class for the Soul Gem run (skylanders-portal run_rules.h, Core of Light #71): the senseis
+// who teach it, from the game's class table (CYOSClassDataList, read in Load), and its names; nothing before the
+// table is read or for a number no crystal class has.
+std::optional<skylanders::run::CrystalClass> CrystalClassOf(uint8_t number) {
+  for (const auto& [crystal_number, index] : kCrystalClasses) {
+    if (crystal_number != number) continue;
+    skylanders::run::CrystalClass out;
+    out.name_en = kClasses[index].english;
+    out.name_de = kClasses[index].german;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_ready) return std::nullopt;
+    for (const auto& [sensei, sensei_class] : g_classes) {
+      if (sensei_class == index) out.senseis.push_back(sensei);
+    }
+    return out;
+  }
+  return std::nullopt;
+}
+
 std::shared_ptr<const FigureImage> Lookup(uint16_t id, uint16_t variant) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!g_ready) return nullptr;
@@ -713,6 +733,7 @@ void InstallToyImages(const std::filesystem::path& rom_dir) {
       [](uint16_t id, uint16_t variant) { return Lookup(id, variant); });
   skylanders::SetFigureTraitProvider([](uint16_t id, uint16_t) { return Trait(id); });
   skylanders::SetFigureStatsTraitProvider(CrystalTrait);
+  skylanders::run::SetCrystalClassProvider(CrystalClassOf);
   skylanders::SetFigureNameProvider(GermanName);
   skylanders::SetArtImageProvider([](const std::string& key) -> std::shared_ptr<const FigureImage> {
     if (auto hat = HatPicture(key)) return hat;  // "hat:<number>" (hats.cpp)
