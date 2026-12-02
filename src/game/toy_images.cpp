@@ -145,9 +145,10 @@ constexpr std::string_view kElementTexture = "textures@!UI_TFB!MenuComponents!El
 constexpr std::string_view kElementSuffix = "`tga,101.igz";
 constexpr char kCoinArchive[] = "JuiceDomain_ActionPacks.pak";
 constexpr std::string_view kCoinTexture = "textures@!ui!AbilityShop_2015!coin_icon`tga,101.igz";
-// The menu's element names (portal_menu.h's "element:<name>" keys).
+// The menu's element names (portal_menu.h's "element:<name>" keys). Kaos is Kaos's own element
+// (ElementIcon_Kaos; the menu has it since 2026-12-02, Core of Light #71).
 constexpr std::string_view kElements[] = {"magic", "earth", "water", "fire",  "tech",
-                                          "undead", "life", "air",  "light", "dark"};
+                                          "undead", "life", "air",  "light", "dark", "kaos"};
 
 constexpr uint32_t kToyIdField = 0x08;
 constexpr uint32_t kToyMaterialField = 0x20;
