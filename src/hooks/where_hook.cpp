@@ -19,7 +19,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include <rex/hook.h>
@@ -28,6 +27,7 @@
 #include <rex/ppc/context.h>
 
 #include "dev/where.h"
+#include "portal/run_logic.h"
 #include "portal/vv_save.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/run_rules.h"
@@ -49,33 +49,15 @@ std::string LevelOfArchive(std::string_view path) {
   return m[1].str();
 }
 
-// Half the Senseis' Soul Gems carry a code name, not the Sensei's (Core of Light #71, 2026-12-02: Ambush's gem
-// freed "WeedWhacker" in a Soul Gem run). Each tracker SoulGem_<code name> in permanent.pak's
-// LooseData/CollectibleTrackers.igz points (an external handle) to its Sensei's "<design>_AbilityUpgrades", and the
-// design is the toy's Soulgem_S6xx_<design> there, S6xx being the Sensei's toy ID in the figure catalog
-// (debug/kit/igz_gem_refs.py). Barrage, the one tracker without a handle, is the one Sensei left, Flarewolf (S620
-// BazookaFireFox). The names that already are the Senseis' (KingPen, BadJuju, ...) need no entry.
-constexpr std::pair<std::string_view, std::string_view> kGemCodeNames[] = {
-    {"Cyclone", "Air Strike"},        {"Atmosfear", "Wild Storm"},  {"Boulderella", "Barbella"},
-    {"Barrage", "Flarewolf"},         {"Aquamarine", "Tidepool"},   {"CopyCat", "Mysticat"},
-    {"Scapegoat", "Buckshot"},        {"ScreenShot", "Ro-Bow"},     {"AwesomeBlossom", "Boom Bloom"},
-    {"WeedWhacker", "Ambush"},        {"GrimCleaver", "Chopscotch"}, {"Viper", "Pit Boss"},
-    {"FlashDash", "Aurora"},          {"DarkStar", "Starcast"},     {"KaosSensei", "Kaos"},
-    {"Cortex", "Dr. Neo Cortex"},
-};
-
 // The Soul Gem movies (skylanders-portal soul_gems.h): archives\SG_<name>.bk2, the Senseis'
-// (SG_KingPen, SG_GoldenQueen; code names through kGemCodeNames) and the battle classes' (SG_Brawler, SG_Knight: a
-// class for the Imaginators, logged by its name).
+// (SG_KingPen, SG_GoldenQueen) and the battle classes' (SG_Brawler, SG_Knight: a class for the
+// Imaginators, logged by its name). Half the Senseis' gems carry a code name, not the Sensei's
+// (SG_WeedWhacker is Ambush's; Core of Light #71, 2026-12-02: a Soul Gem run freed "WeedWhacker"):
+// the lib's run::SenseiOfGemCode has the 16, read from the game's tracker list.
 std::string SoulGemOf(std::string_view path) {
   std::string_view name = skylanders::AfterPrefix(skylanders::FileStem(path, ".bk2"), "SG_");
   if (name.empty()) return {};
-  for (const auto& [code, sensei] : kGemCodeNames) {
-    if (code == name) {
-      name = sensei;
-      break;
-    }
-  }
+  if (const std::string_view sensei = skylanders::portal::run::SenseiOfGemCode(name); !sensei.empty()) name = sensei;
   const std::string skylander = skylanders::SkylanderNamed(name);
   return skylander.empty() ? std::string(name) : skylander;
 }
