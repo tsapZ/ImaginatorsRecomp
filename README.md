@@ -119,11 +119,11 @@ The opening cutscene and the first level play, and in automated test runs all 13
 without a crash. Nobody has played the whole game to the end yet. If something breaks further in,
 please [tell me](https://github.com/tsapZ/ImaginatorsRecomp/issues/new/choose).
 
-**What's tested** (as of 2026-11-12):
+**What's tested** (as of 2026-12-02):
 
 | | |
 |---|---|
-| Every story level loads | all 13, by script |
+| Every story level loads | all 13, by script, last on 2026-12-01 |
 | Played by hand | the first level |
 | Real USB portal | not tried with this game yet |
 | Two players | not tried yet |
