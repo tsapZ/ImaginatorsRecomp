@@ -66,7 +66,7 @@ struct PlayerState {
   std::atomic<int64_t> last_ms{0};   // his last report
   std::atomic<int> section{-1};      // the section of that report, -1 outside
 };
-PlayerState g_players[16];  // the players and whatever else reports through the same update
+PlayerState g_players[16];  // the players, and room for ones who left (NoteFrameRateSection)
 constexpr int64_t kPlayerGoneMs = 10000;
 
 // The level, compared at most twice a second (ArchiveLevel locks and copies a string; the reports run per player
@@ -137,9 +137,10 @@ void NoteFrameRateSection(uint32_t player, float x, float y) {
     if (x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1) section = i;
   }
   const int64_t now = NowMs();
-  // His slot, else a free one, else the one outside a section silent longest, else the one silent longest. Others
-  // report through the same update too, and a player at the wrecking ball whose reports pause (the minigame) was
-  // pushed out as the "longest silent" one by them, ending the hold after 3 s (2026-12-04 test, run im192_review).
+  // His slot, else a free one, else the one outside a section silent longest, else the one silent longest: a player
+  // at the wrecking ball whose reports pause (the minigame) never loses his slot to a newcomer while another one is
+  // there. The hook is CPlayerJumpComponent's, so only players report; the 16 slots leave room for players who left
+  // and joined again (a new component each time) without a reuse before their 10 s are over.
   PlayerState* slot = nullptr;
   for (PlayerState& p : g_players) {
     if (p.key.load(std::memory_order_relaxed) == player) slot = &p;
@@ -148,18 +149,18 @@ void NoteFrameRateSection(uint32_t player, float x, float y) {
     auto older = [](const PlayerState* a, const PlayerState& b) {
       return !a || b.last_ms.load(std::memory_order_relaxed) < a->last_ms.load(std::memory_order_relaxed);
     };
-    PlayerState* free = nullptr;
+    PlayerState* empty = nullptr;
     PlayerState* outside = nullptr;
     PlayerState* any = nullptr;
     for (PlayerState& p : g_players) {
       if (!p.key.load(std::memory_order_relaxed)) {
-        if (!free) free = &p;
+        if (!empty) empty = &p;
         continue;
       }
       if (p.section.load(std::memory_order_relaxed) < 0 && older(outside, p)) outside = &p;
       if (older(any, p)) any = &p;
     }
-    slot = free ? free : outside ? outside : any;
+    slot = empty ? empty : outside ? outside : any;
     slot->key.store(player, std::memory_order_relaxed);
   }
   slot->section.store(section, std::memory_order_relaxed);
