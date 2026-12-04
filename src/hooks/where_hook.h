@@ -14,6 +14,9 @@ namespace imaginatorsrecomp {
 // Soul Gem run, Core of Light #71).
 void InstallWhere(const std::filesystem::path& user_data_root);
 
+// A player's position this frame for the parts of levels that need the console's 30 FPS (frame_rate_hook.cpp).
+void NoteFrameRateSection(float x, float y, bool relative);
+
 }  // namespace imaginatorsrecomp
 
 #if defined(SKYLANDERS_DEVKIT)
