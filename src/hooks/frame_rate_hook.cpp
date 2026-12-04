@@ -56,15 +56,48 @@ constexpr Section kSections[] = {
 };
 
 using Clock = std::chrono::steady_clock;
-// The hold follows the players' reports, not a timer: a player seen in a section starts it, and only a player seen
-// outside (with nobody inside for a second, for co-op) ends it. Reports can stop for a while in a section (a respawn,
-// maybe the minigame itself steering the ball; a kit test saw 2.5 s gaps), and a timer ran out there.
-std::atomic<int64_t> g_last_inside{0};   // steady_clock ms of the last report in a section (0: none yet)
-std::atomic<int64_t> g_last_outside{0};  // ... and outside every section (any level)
-std::atomic<int> g_section{-1};          // the section a player was seen in last
+// The hold follows each player's last report, not a timer: it stands while any player's last report was in a section.
+// Reports can stop for a while in a section (a respawn, maybe the minigame itself steering the ball; a kit test saw
+// 2.5 s gaps), so a pause keeps that player inside; only a player's own report outside, or no report from him for
+// 10 s (he left the game, the level ended through a menu), takes him out. Per player, so in co-op a player outside the
+// box doesn't end the hold for the one at the wrecking ball (code review 2026-12-04).
+struct PlayerState {
+  std::atomic<uint32_t> key{0};      // the player's jump component (where_hook.cpp), 0 = free
+  std::atomic<int64_t> last_ms{0};   // his last report
+  std::atomic<int> section{-1};      // the section of that report, -1 outside
+};
+PlayerState g_players[16];  // the players and whatever else reports through the same update
+constexpr int64_t kPlayerGoneMs = 10000;
+
+// The level, compared at most twice a second (ArchiveLevel locks and copies a string; the reports run per player
+// every frame): whether a section's level is the one open now.
+std::atomic<int64_t> g_level_checked_ms{0};
+std::atomic<int> g_level_section{-1};  // the first section whose level is open, -1 none
 
 int64_t NowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+}
+
+bool SameLevel(const std::string& level, std::string_view want) {
+  // The level as the game opened its archive: "level_503" (lower case, 2026-12-04), so compared without case.
+  return level.size() == want.size() &&
+         std::equal(level.begin(), level.end(), want.begin(),
+                    [](char a, char b) { return std::tolower(uint8_t(a)) == std::tolower(uint8_t(b)); });
+}
+
+// Which section's level is open now (cached for 500 ms), or -1.
+int OpenSectionLevel() {
+  const int64_t now = NowMs();
+  if (now - g_level_checked_ms.load(std::memory_order_relaxed) >= 500) {
+    const std::string level = skylanders::dev::ArchiveLevel();
+    int found = -1;
+    for (int i = 0; i < int(std::size(kSections)) && found < 0; ++i) {
+      if (SameLevel(level, kSections[i].level)) found = i;
+    }
+    g_level_section.store(found, std::memory_order_relaxed);
+    g_level_checked_ms.store(now, std::memory_order_relaxed);
+  }
+  return g_level_section.load(std::memory_order_relaxed);
 }
 
 // Vblanks per frame for at most 30 FPS: the emulated vblank runs at the video mode's 60 Hz, or faster with
@@ -74,40 +107,63 @@ uint32_t ThirtyFpsInterval() {
   const int32_t limit = REXCVAR_GET(frame_rate_limit);
   if (limit > 0) rate = std::max(rate, double(limit));
   rate = std::max(rate, std::min(REXCVAR_GET(guest_vblank_rate), 1000.0));
+  // Rounded up: at most 30 FPS (28.8 at 144 Hz), the side the physics work on. The swap word has four bits, so over
+  // 450 Hz 30 FPS can't be reached (a warning once, SwapIntervalHook).
   return uint32_t(std::clamp(int(std::ceil(rate / 30.0 - 1e-6)), 2, 15));
 }
 
 }  // namespace
 
-// Whether the 30 FPS hold is on now: the last report was in a section, or one in a section came less than a second
-// ago (another player is still there).
-bool SectionHeld() {
-  const int64_t inside = g_last_inside.load();
-  if (inside == 0) return false;
-  return g_last_outside.load() <= inside || NowMs() - inside < 1000;
+// The section the hold is for now (a player's last report was in it, not too long ago, and its level is open), or -1.
+int HeldSection() {
+  const int level = OpenSectionLevel();
+  if (level < 0) return -1;
+  const int64_t now = NowMs();
+  for (const PlayerState& p : g_players) {
+    if (!p.key.load(std::memory_order_relaxed)) continue;
+    const int section = p.section.load(std::memory_order_relaxed);
+    if (section == level && now - p.last_ms.load(std::memory_order_relaxed) < kPlayerGoneMs) return section;
+  }
+  return -1;
 }
 
-// From where_hook.cpp's per-player hook, every frame for every player. `relative` (the player stands on something
-// that moves) isn't a reason to skip: Sky Fortress is an airship, and its players stand on it all the time, in the
-// map's coordinates as the kit's goto to the map's own places showed (2026-12-04).
-void NoteFrameRateSection(float x, float y, bool relative) {
-  (void)relative;
-  for (int i = 0; i < int(std::size(kSections)); ++i) {
+// From where_hook.cpp's per-player hook, every frame for every player (`player`: his jump component). Players on
+// something that moves count too: Sky Fortress is an airship, and its players stand on it all the time, in the map's
+// coordinates as the kit's goto to the map's own places showed (2026-12-04).
+void NoteFrameRateSection(uint32_t player, float x, float y) {
+  int section = -1;
+  for (int i = 0; i < int(std::size(kSections)) && section < 0; ++i) {
     const Section& s = kSections[i];
-    if (x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) continue;
-    // The level as the game opened its archive: "level_503" (lower case, 2026-12-04), so compared without case.
-    const std::string level = skylanders::dev::ArchiveLevel();
-    const std::string_view want = s.level;
-    if (level.size() != want.size() ||
-        !std::equal(level.begin(), level.end(), want.begin(),
-                    [](char a, char b) { return std::tolower(uint8_t(a)) == std::tolower(uint8_t(b)); })) {
-      continue;
-    }
-    g_section.store(i);
-    g_last_inside.store(NowMs());
-    return;
+    if (x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1) section = i;
   }
-  g_last_outside.store(NowMs());
+  const int64_t now = NowMs();
+  // His slot, else a free one, else the one outside a section silent longest, else the one silent longest. Others
+  // report through the same update too, and a player at the wrecking ball whose reports pause (the minigame) was
+  // pushed out as the "longest silent" one by them, ending the hold after 3 s (2026-12-04 test, run im192_review).
+  PlayerState* slot = nullptr;
+  for (PlayerState& p : g_players) {
+    if (p.key.load(std::memory_order_relaxed) == player) slot = &p;
+  }
+  if (!slot) {
+    auto older = [](const PlayerState* a, const PlayerState& b) {
+      return !a || b.last_ms.load(std::memory_order_relaxed) < a->last_ms.load(std::memory_order_relaxed);
+    };
+    PlayerState* free = nullptr;
+    PlayerState* outside = nullptr;
+    PlayerState* any = nullptr;
+    for (PlayerState& p : g_players) {
+      if (!p.key.load(std::memory_order_relaxed)) {
+        if (!free) free = &p;
+        continue;
+      }
+      if (p.section.load(std::memory_order_relaxed) < 0 && older(outside, p)) outside = &p;
+      if (older(any, p)) any = &p;
+    }
+    slot = free ? free : outside ? outside : any;
+    slot->key.store(player, std::memory_order_relaxed);
+  }
+  slot->section.store(section, std::memory_order_relaxed);
+  slot->last_ms.store(now, std::memory_order_relaxed);
 }
 
 }  // namespace imaginatorsrecomp
@@ -119,17 +175,24 @@ void SwapIntervalHook(PPCRegister& r3) {
   }
   using namespace imaginatorsrecomp;
   static std::atomic<bool> held{false};
-  if (SectionHeld()) {
+  if (const int section = HeldSection(); section >= 0) {
     const uint32_t interval = ThirtyFpsInterval();
     if (!held.exchange(true)) {
-      const int i = g_section.load();
       REXLOG_INFO("Frame rate: 30 FPS for the {} (interval {}); the game's physics there need it",
-                  i >= 0 ? kSections[i].what : "section", interval);
+                  kSections[section].what, interval);
+      if (interval == 15 && REXCVAR_GET(frame_rate_limit) > 450) {
+        REXLOG_WARN("Frame rate: the limit {} is too high to bring this part to 30 FPS (at most {:.0f} here); a "
+                    "limit of 450 or less keeps it working", REXCVAR_GET(frame_rate_limit),
+                    double(REXCVAR_GET(frame_rate_limit)) / 15.0);
+      }
     }
     r3.u32 = (r3.u32 & ~0xF00u) | (interval << 8);
     return;
   }
-  if (held.exchange(false)) REXLOG_INFO("Frame rate: back to the settings' frame rate");
+  if (held.exchange(false)) {
+    REXLOG_INFO("Frame rate: back to the settings' frame rate ({})",
+                OpenSectionLevel() < 0 ? "another level" : "no player in the section any more");
+  }
   const int32_t interval = REXCVAR_GET(present_interval);
   if (interval > 0 && interval <= 15) {
     r3.u32 = (r3.u32 & ~0xF00u) | (static_cast<uint32_t>(interval) << 8);

@@ -15,7 +15,7 @@ namespace imaginatorsrecomp {
 void InstallWhere(const std::filesystem::path& user_data_root);
 
 // A player's position this frame for the parts of levels that need the console's 30 FPS (frame_rate_hook.cpp).
-void NoteFrameRateSection(float x, float y, bool relative);
+void NoteFrameRateSection(uint32_t player, float x, float y);
 
 }  // namespace imaginatorsrecomp
 

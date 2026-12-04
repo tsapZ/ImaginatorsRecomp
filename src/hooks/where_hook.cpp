@@ -163,7 +163,7 @@ REX_HOOK_RAW(sub_82EEB308) {
     const bool relative = Load32(base, entity + 8) != 0;
     skylanders::dev::ReportPlayerFrame(component, x, y, LoadFloat(base, entity + 24), relative);
     // A part of a level that needs the console's 30 FPS (frame_rate_hook.cpp, Core of Light #192).
-    imaginatorsrecomp::NoteFrameRateSection(x, y, relative);
+    imaginatorsrecomp::NoteFrameRateSection(component, x, y);
   }
 #if defined(SKYLANDERS_DEVKIT)
   // The developer kit (a private test build only) does its per-player work here as well.
