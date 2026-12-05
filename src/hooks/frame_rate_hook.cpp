@@ -51,8 +51,15 @@ struct Section {
 // level map Level_503_WreckingBall.igz (debug\kit\igz_gem_spots.py --name wreck): WreckingBallDetector 8668 -62397,
 // WreckingBall_CrateKillVolume 7301 -64093, WreckingBall_PlatformTarget1 7388 -64185, WreckingBall_BoatHouseVolume
 // 6480 -59595, WreckingBall_ExitVolume 7347 -62638; the box takes them with about 1000 units around.
+// Golden Arcade (Level_500), the duck shooting gallery in Room 2 (Core of Light #192, the same player): above 30 FPS
+// the two upper targets can't be hit, at 30 they can. From the room's map Level_500_Room_2.igz (igz_gem_spots.py
+// --name room_2): Shooting_Gallery_1 6362 -8365, SlingShot_Auto_Trigger_1 6385 -8459 (where the player shoots from),
+// Shooting_FRAME 7022 -9226, the ducks' rows and the Bounce / Chompie targets between x 6080 and 6960, y -9310 and
+// -8290; the box takes them with a margin and leaves out the room's other parts (the bullseye door at x 7849, the
+// winners' circle at 8426, the NPC who starts the game at y -7891).
 constexpr Section kSections[] = {
     {"Level_503", 5500.f, 9700.f, -65200.f, -58600.f, "Sky Fortress wrecking ball"},
+    {"Level_500", 5700.f, 7700.f, -9700.f, -7950.f, "Golden Arcade duck game"},
 };
 
 using Clock = std::chrono::steady_clock;
