@@ -857,3 +857,7 @@ above and docs/roadmap.md.
 ## 2026-12-04: shared libraries
 
 - IM: Sky Fortress's wrecking ball works at any frame rate (30 FPS in that part).
+
+## 2026-12-05: shared libraries
+
+- Full gold for never-played figures (all six). SSA: player 3 plays and saves his own figure, with a HUD panel. TT: the Wii U trap light goes out with the voice. IM: Golden Arcade's duck game at 30 FPS.
