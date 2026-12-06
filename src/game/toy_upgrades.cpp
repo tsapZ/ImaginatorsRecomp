@@ -16,8 +16,11 @@
 // - The names and descriptions are in <Name>_CharacterData_es.lng next to it (game_data.h:
 //   "CSkillUpgrade::_skillName", "CUpgrade::_upgradeDescription", the paths'
 //   "igNamedObject::_name" and "CSkillsUpgradePath::_description"; the German text on the German
-//   disc). The disc has no English text: the English menu names the upgrades after their objects
-//   ("..._0_PenguinDrill" -> "Penguin Drill").
+//   disc). The disc has no English text of its own: the English menu reads that file only when English
+//   was imported into its place (Core of Light's language import notes the language in
+//   rom/archives/german_text_backup/language.txt, "en"; CoL #201: before, an English menu named every
+//   upgrade after its object even then, "Upgrade 5b" or nothing, and showed no descriptions), and else
+//   names the upgrades after their objects ("..._0_PenguinDrill" -> "Penguin Drill").
 // - Which bit of the figure's upgrade flags an upgrade is, as in Swap Force: the basic upgrades
 //   from bit 2, then the two paths sharing the same bits (bit 1 says which path), the Soul Gem
 //   after them, the other path's upgrades from bit 11 and the last upgrade, the Wow Pow, bit 10.
@@ -38,6 +41,7 @@
 #include <algorithm>
 #include <cctype>
 #include <deque>
+#include <fstream>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -180,7 +184,19 @@ std::unordered_map<std::string, std::string> ReadTextures(const IgaArchive& arch
   return textures;
 }
 
-std::shared_ptr<const Character> ReadCharacter(const std::string& name, bool german) {
+// Whether the disc's text (the "_es" slot) is in the menu's language. German: as before (the German import into
+// that slot, also by tools/add_language.py, which leaves no note). English: only when Core of Light's import put
+// English there, its note's first line "en"; without an import the slot is Spanish.
+bool SlotTextInMenuLanguage(bool german) {
+  if (german) return true;
+  std::ifstream note(g_rom / "archives" / "german_text_backup" / "language.txt");
+  std::string code;
+  if (!note || !std::getline(note, code)) return false;
+  while (!code.empty() && (code.back() == '\r' || code.back() == ' ')) code.pop_back();
+  return code == "en";
+}
+
+std::shared_ptr<const Character> ReadCharacter(const std::string& name, bool slot_text) {
   auto pak = IgaArchive::Open(g_rom / "archives" / (name + ".pak"));
   if (!pak) return nullptr;
   auto igz = ReadFile(*pak, "/" + name + kCharacterSuffix);
@@ -188,7 +204,7 @@ std::shared_ptr<const Character> ReadCharacter(const std::string& name, bool ger
   const auto components = igz->Objects("CSkillsUpgradeComponentData");
   if (components.empty()) return nullptr;
   GameText text;
-  if (german) {
+  if (slot_text) {
     if (auto lng = ReadFile(*pak, "/" + name + kTextSuffix)) text = ReadText(*lng);
   }
   const auto names = ObjectNames(*igz);
@@ -306,7 +322,7 @@ std::shared_ptr<const FigureImage> ReadPicture(const std::filesystem::path& arch
 
 // Reads what was asked for, one after the other, and ends when nothing is left.
 void Worker() {
-  const bool german = skylanders::menu_draw::GermanText();
+  const bool slot_text = SlotTextInMenuLanguage(skylanders::menu_draw::GermanText());
   for (;;) {
     std::string item;
     std::filesystem::path archive;
@@ -333,7 +349,7 @@ void Worker() {
       }
     }
     if (!item.starts_with(kKeyPrefix)) {
-      auto character = ReadCharacter(item, german);
+      auto character = ReadCharacter(item, slot_text);
       REXLOG_INFO("Toy upgrades: {} {}", item, character ? "read" : "has none");
       std::lock_guard<std::mutex> lock(g_mutex);
       g_characters[item] = std::move(character);
