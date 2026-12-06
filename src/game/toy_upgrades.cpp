@@ -200,8 +200,20 @@ struct TextChoice {
   std::string slot;
 };
 
+// Whether Core of Light's import (or add_language.py) left a record beside its note: a note without one is left
+// over from a restore that stopped, and the slot holds the disc's own text again (review; Core of Light's
+// ImportedLanguage checks the same).
+bool ImportRecordThere(const std::filesystem::path& dir) {
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+    if (it->path().extension() == ".json") return true;
+  }
+  return false;
+}
+
 TextChoice MenuTextChoice(bool german) {
-  std::ifstream in(g_rom / "archives" / "german_text_backup" / "language.txt");
+  const auto dir = g_rom / "archives" / "german_text_backup";
+  std::ifstream in(dir / "language.txt");
   std::string language, slot;
   auto trim = [](std::string& s) {
     while (!s.empty() && (s.back() == '\r' || s.back() == ' ')) s.pop_back();
@@ -209,6 +221,7 @@ TextChoice MenuTextChoice(bool german) {
   if (in && std::getline(in, language)) {
     trim(language);
     if (std::getline(in, slot)) trim(slot);
+    if (!ImportRecordThere(dir)) language.clear(), slot.clear();
   }
   if (german || language == "en") return {true, slot};
   return {};
