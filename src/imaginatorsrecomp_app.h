@@ -271,7 +271,10 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     // grades its picture through the table, and Water's dark teal nebula came out with red blocks
     // (Core of Light #205; RenderDoc: the table's host copy had every slice one column late). The
     // corner, i / scale, keeps each host pixel in its own guest pixel, as at scale 1, where nothing
-    // changes. Only this shader: the seam fix above stays for every other pass.
+    // changes. Only this shader: the seam fix above stays for every other pass. The hash comes from
+    // the disc data (the shaders aren't in the XEX), dumped from the Spanish/Italian disc this port
+    // is built from; a pressing whose table shader differs keeps the old look, and its log then
+    // lacks the SDK's "pixel position at host pixel corners" line.
     SetDefaultIfUnset("draw_resolution_scaled_pixel_position_corner_shaders", "8A0564B1CC8C8A9B");
     // An HD texture pack in Documents\Skylanders\Textures\Imaginators, if there is one.
     skylanders::UseTexturePack(user_data_root(), "Imaginators");
