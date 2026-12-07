@@ -13,11 +13,14 @@
 //   Giants' Series 2, 2 for Swap Force's Series 3: Spyro's "Fireslam" and "Magical Worm"), so a
 //   figure shows its own year's. A handle is the index of a named entry of the file's external
 //   names (those whose name word has the top bit set): this file's other entries are type names.
-// - The names and descriptions are in <Name>_CharacterData_es.lng next to it (game_data.h:
-//   "CSkillUpgrade::_skillName", "CUpgrade::_upgradeDescription", the paths'
-//   "igNamedObject::_name" and "CSkillsUpgradePath::_description"; the German text on the German
-//   disc). The disc has no English text: the English menu names the upgrades after their objects
-//   ("..._0_PenguinDrill" -> "Penguin Drill").
+// - The names and descriptions are in <Name>_CharacterData_es.lng next to it (_fr on the French /
+//   Dutch disc; game_data.h: "CSkillUpgrade::_skillName", "CUpgrade::_upgradeDescription", the paths'
+//   "igNamedObject::_name" and "CSkillsUpgradePath::_description"; German after a German import).
+//   The disc has no English text of its own: the English menu reads that file only when English
+//   was imported into its place (the import notes the language in
+//   rom/archives/german_text_backup/language.txt, "en"; CoL #201: before, an English menu named every
+//   upgrade after its object even then, "Upgrade 5b" or nothing, and showed no descriptions), and else
+//   names the upgrades after their objects ("..._0_PenguinDrill" -> "Penguin Drill").
 // - Which bit of the figure's upgrade flags an upgrade is, as in Swap Force: the basic upgrades
 //   from bit 2, then the two paths sharing the same bits (bit 1 says which path), the Soul Gem
 //   after them, the other path's upgrades from bit 11 and the last upgrade, the Wow Pow, bit 10.
@@ -38,8 +41,11 @@
 #include <algorithm>
 #include <cctype>
 #include <deque>
+#include <fstream>
 #include <mutex>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
@@ -68,7 +74,10 @@ using skylanders::FigureUpgrades;
 
 constexpr std::string_view kKeyPrefix = "upgrade:";
 constexpr char kCharacterSuffix[] = "_CharacterData.igz";
-constexpr char kTextSuffix[] = "_CharacterData_es.lng";
+// The text: <Name>_CharacterData_<slot>.lng. The slots in the order Core of Light's language import picks its place
+// (language_import.cpp kImaginatorsPlaces): the Spanish / Italian disc has "es", the French / Dutch one "fr".
+constexpr char kTextPrefix[] = "_CharacterData_";
+constexpr std::string_view kTextSlots[] = {"es", "fr", "it", "nl"};
 constexpr char kPicturesSuffix[] = "_AbilityUpgrades.pak";
 constexpr std::string_view kMaterialDir = "/materialinstances/";
 constexpr char kTextureDir[] = "/textures/";
@@ -180,7 +189,45 @@ std::unordered_map<std::string, std::string> ReadTextures(const IgaArchive& arch
   return textures;
 }
 
-std::shared_ptr<const Character> ReadCharacter(const std::string& name, bool german) {
+// Whether to read the disc's text slot in the menu's language, and which slot ("es"; empty: the first of kTextSlots
+// the archive has, as the language import picks its place). The import's note, language.txt in
+// rom/archives/german_text_backup (Core of Light's import; tools/add_language.py's since CoL #201), has the imported
+// language's code on its first line and, when written, the slot it went into on the second. German: the slot as
+// before (the German import goes there; add_language.py's older imports left no note). English: only when an English
+// import is noted; without one the slot holds the disc's own Spanish or French.
+struct TextChoice {
+  bool read = false;
+  std::string slot;
+};
+
+// Whether Core of Light's import (or add_language.py) left a record beside its note: a note without one is left
+// over from a restore that stopped, and the slot holds the disc's own text again (review; Core of Light's
+// ImportedLanguage checks the same).
+bool ImportRecordThere(const std::filesystem::path& dir) {
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+    if (it->path().extension() == ".json") return true;
+  }
+  return false;
+}
+
+TextChoice MenuTextChoice(bool german) {
+  const auto dir = g_rom / "archives" / "german_text_backup";
+  std::ifstream in(dir / "language.txt");
+  std::string language, slot;
+  auto trim = [](std::string& s) {
+    while (!s.empty() && (s.back() == '\r' || s.back() == ' ')) s.pop_back();
+  };
+  if (in && std::getline(in, language)) {
+    trim(language);
+    if (std::getline(in, slot)) trim(slot);
+    if (!ImportRecordThere(dir)) language.clear(), slot.clear();
+  }
+  if (german || language == "en") return {true, slot};
+  return {};
+}
+
+std::shared_ptr<const Character> ReadCharacter(const std::string& name, const TextChoice& choice) {
   auto pak = IgaArchive::Open(g_rom / "archives" / (name + ".pak"));
   if (!pak) return nullptr;
   auto igz = ReadFile(*pak, "/" + name + kCharacterSuffix);
@@ -188,8 +235,14 @@ std::shared_ptr<const Character> ReadCharacter(const std::string& name, bool ger
   const auto components = igz->Objects("CSkillsUpgradeComponentData");
   if (components.empty()) return nullptr;
   GameText text;
-  if (german) {
-    if (auto lng = ReadFile(*pak, "/" + name + kTextSuffix)) text = ReadText(*lng);
+  if (choice.read) {
+    for (const std::string_view slot : kTextSlots) {
+      if (!choice.slot.empty() && choice.slot != slot) continue;
+      if (auto lng = ReadFile(*pak, "/" + name + kTextPrefix + std::string(slot) + ".lng")) {
+        text = ReadText(*lng);
+        break;
+      }
+    }
   }
   const auto names = ObjectNames(*igz);
   const auto types = ObjectTypes(*igz);
@@ -306,7 +359,7 @@ std::shared_ptr<const FigureImage> ReadPicture(const std::filesystem::path& arch
 
 // Reads what was asked for, one after the other, and ends when nothing is left.
 void Worker() {
-  const bool german = skylanders::menu_draw::GermanText();
+  const TextChoice text_choice = MenuTextChoice(skylanders::menu_draw::GermanText());
   for (;;) {
     std::string item;
     std::filesystem::path archive;
@@ -333,7 +386,7 @@ void Worker() {
       }
     }
     if (!item.starts_with(kKeyPrefix)) {
-      auto character = ReadCharacter(item, german);
+      auto character = ReadCharacter(item, text_choice);
       REXLOG_INFO("Toy upgrades: {} {}", item, character ? "read" : "has none");
       std::lock_guard<std::mutex> lock(g_mutex);
       g_characters[item] = std::move(character);
