@@ -263,6 +263,16 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     // either way. The same option as in SSARecomp (#40), where a pass turns the pixel position into
     // a texture coordinate the D3D9 way, (position + 0.5) / size.
     SetDefaultIfUnset("draw_resolution_scaled_pixel_position_centered", "true");
+    // Except the colour table the game draws every frame (1024x32: 32 slices of 32 pixels, each
+    // pixel's slice from floor(x / 32) of its position; microcode hash 8A0564B1CC8C8A9B, found with
+    // --dump_shaders as the only pixel shader that floors the position by c6 without a texture).
+    // With the centre, the first host pixel of each slice read a position a quarter guest pixel
+    // into the previous slice at scale 2, so it held that slice's last value; the creation screen
+    // grades its picture through the table, and Water's dark teal nebula came out with red blocks
+    // (Core of Light #205; RenderDoc: the table's host copy had every slice one column late). The
+    // corner, i / scale, keeps each host pixel in its own guest pixel, as at scale 1, where nothing
+    // changes. Only this shader: the seam fix above stays for every other pass.
+    SetDefaultIfUnset("draw_resolution_scaled_pixel_position_corner_shaders", "8A0564B1CC8C8A9B");
     // An HD texture pack in Documents\Skylanders\Textures\Imaginators, if there is one.
     skylanders::UseTexturePack(user_data_root(), "Imaginators");
     // Estimate the EDRAM extent of draws without clipping by running their vertex shader on the
