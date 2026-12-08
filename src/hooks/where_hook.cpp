@@ -147,7 +147,7 @@ std::vector<std::string> AllGems() {
   for (size_t place = 0; place < kGemMovies.size(); ++place) out.push_back(GemName(place));
   return out;
 }
-std::vector<std::string> GemsInSave(std::span<const uint8_t> slot) {
+std::optional<std::vector<std::string>> GemsInSave(const std::filesystem::path&, std::span<const uint8_t> slot) {
   std::vector<std::string> out;
   for (const uint32_t bit : skylanders::portal::VvTrackerBitsNew(
            {}, slot, 0, uint32_t(kGemMovies.size()), "CCollectibleTrackerSystemSlotSaveData", 1)) {
