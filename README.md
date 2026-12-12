@@ -40,7 +40,7 @@ nothing of it comes with this project.
 
 **Can I play with a friend?** Yes, two players on one PC, as on the console: the second player opens the portal menu on their controller (Guide, or Back + Start) and puts their Skylander on. L3 + R3 sorts out which controller plays which player. Online play isn't there yet.
 
-**Which game do I need? Does my Wii or PS3 copy work?** Your own copy of Imaginators on Xbox 360: for now the European Xbox 360 disc ([which one exactly](#which-disc)), as an ISO or an extracted folder. The setup takes the game's data from it; nothing of the game comes with this. Wii, PS3 and other versions are different programs and don't work.
+**Which game do I need? Does my Wii or PS3 copy work?** Your own copy of Imaginators on Xbox 360: the European Spanish / Italian or the USA Xbox 360 disc ([which ones exactly](#which-disc)), as an ISO or an extracted folder. The setup takes the game's data from it; nothing of the game comes with this. Wii, PS3 and other versions are different programs and don't work.
 
 **Is this an emulator?** No. The game's code is recompiled into a Windows program, so it runs natively: higher resolutions, 60 FPS and more, a settings menu, the portal menu. Emulators like Dolphin or Xenia run the original game instead; both are fine ways to play.
 
@@ -170,11 +170,15 @@ new PC.
 
 ## Which disc
 
-The European Xbox 360 disc with Spanish and Italian (PAL, title `41560930`; the European 360 discs
+| Disc | Languages | |
+|---|---|---|
+| Skylanders - Imaginators (Europe) (Es,It) | Spanish, Italian | the disc this port is made for |
+| Skylanders - Imaginators (USA) (En,Fr) | English, French | same code: works |
+
+The port is made for the European Spanish / Italian disc (PAL, title `41560930`; the European 360 discs
 of this game come in language pairs). Its SHA-256 is in
 [docs/game/default.xex.sha256](docs/game/default.xex.sha256); the setup, the game and the launcher
-check it. A 360 disc with English and German isn't known to this port yet; if it has the same
-code it works as well: the check also compares the code part of the file ([docs/game/default.xex.code](docs/game/default.xex.code)).
+check it. Another pressing with the same code works as well: the check also compares the code part of the file ([docs/game/default.xex.code](docs/game/default.xex.code)). The USA disc above was checked that way (its `default.xex`); a European 360 disc with English and German isn't known to this port yet, and a disc that isn't in the table and is refused is worth an issue.
 
 ## English, German or French from your PS3 disc
 
