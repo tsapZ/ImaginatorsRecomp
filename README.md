@@ -173,12 +173,13 @@ new PC.
 | Disc | Languages | |
 |---|---|---|
 | Skylanders - Imaginators (Europe) (Es,It) | Spanish, Italian | the disc this port is made for |
+| Skylanders - Imaginators (Europe) (Fr,Nl) | French, Dutch | same code: works |
 | Skylanders - Imaginators (USA) (En,Fr) | English, French | same code: works |
 
 The port is made for the European Spanish / Italian disc (PAL, title `41560930`; the European 360 discs
 of this game come in language pairs). Its SHA-256 is in
 [docs/game/default.xex.sha256](docs/game/default.xex.sha256); the setup, the game and the launcher
-check it. Another pressing with the same code works as well: the check also compares the code part of the file ([docs/game/default.xex.code](docs/game/default.xex.code)). The USA disc above was checked that way (its `default.xex`); a European 360 disc with English and German isn't known to this port yet, and a disc that isn't in the table and is refused is worth an issue.
+check it. Another pressing with the same code works as well: the check also compares the code part of the file ([docs/game/default.xex.code](docs/game/default.xex.code)). The discs marked "same code" above were checked that way (their `default.xex`); a European 360 disc with English and German isn't known to this port yet, and a disc that isn't in the table and is refused is worth an issue.
 
 ## English, German or French from your PS3 disc
 
