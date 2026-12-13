@@ -194,7 +194,10 @@ void SwapIntervalHook(PPCRegister& r3) {
                     double(REXCVAR_GET(frame_rate_limit)) / 15.0);
       }
     }
-    r3.u32 = (r3.u32 & ~0xF00u) | (interval << 8);
+    // Raised to it, never lowered: a slower interval the game asks for itself stays (code review 2026-12-13 of
+    // SuperChargers' copy of this hold).
+    const uint32_t game = (r3.u32 >> 8) & 0xF;
+    r3.u32 = (r3.u32 & ~0xF00u) | (std::max(game, interval) << 8);
     return;
   }
   if (held.exchange(false)) {
