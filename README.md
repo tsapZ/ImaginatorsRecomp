@@ -181,6 +181,24 @@ of this game come in language pairs). Its SHA-256 is in
 [docs/game/default.xex.sha256](docs/game/default.xex.sha256); the setup, the game and the launcher
 check it. Another pressing with the same code works as well: the check also compares the code part of the file ([docs/game/default.xex.code](docs/game/default.xex.code)). The discs marked "same code" above were checked that way (their `default.xex`); a European 360 disc with English and German isn't known to this port yet, and a disc that isn't in the table and is refused is worth an issue.
 
+## The title update (1.1.0)
+
+The Xbox 360 title update adds two levels (Cursed Tiki Temple and Lost Imaginite Mines), among other
+changes. It changes the game's code too, so it comes with its own exe,
+`imaginatorsrecompiled_update`, next to the normal one. It works with the USA disc only: that is the
+update the port is made for.
+
+1. Get the update's files from your own console (the title update package for the USA disc).
+2. Put them, extracted, into a folder `update` next to `rom`: `update\default.xexp` and
+   `update\archives\...`. Not into `rom`.
+3. Start the game as always. It sees the update and starts the update's exe by itself; the title screen
+   says 1.1.0.
+
+With the update the game keeps its saves in its own folder, `Imaginators Update` next to `Imaginators`.
+The first start copies your saves over once. The game itself says that a save played with the update
+only loads with the update, so your saves without it stay as they are. Take the `update` folder away
+to play without the update again.
+
 ## English, German or French from your PS3 disc
 
 If you also own the PS3 disc of the game, the easy way is

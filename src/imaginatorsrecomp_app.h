@@ -48,7 +48,10 @@
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/title_music.h"
 #include "settings_pages.h"
+#include "portal/one_copy.h"
 #include "portal_rex/portal_rex.h"
+#include "xex/sibling_build.h"
+#include "xex/title_update.h"
 #include "xex/xex_verify.h"
 
 // Manual override for the ImGui overlay's size, since there's no reliable way to auto-detect "the
@@ -368,7 +371,13 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     // One data folder for every game (the owner's call, 2026-10-24): "Imaginators" in
     // Documents\Skylanders or in the folder picked in Core of Light. The game's old folder
     // (Documents\imaginatorsrecomp) is copied there once.
-    skylanders::UseSharedDataFolder(paths.user_data_root, paths.cache_root, "Imaginators");
+    // The title update's own exe (xex/title_update.h; the owner's call, 2026-12-14): its own folder, "Imaginators
+    // Update", the game's copied in once: a save the update changed doesn't load without it (the game says so).
+    if (!skylanders::xex::OwnTitleUpdate(SKYLANDERS_XEX_SHA256).empty()) {
+      skylanders::UseSharedDataFolder(paths.user_data_root, paths.cache_root, "Imaginators Update", "Imaginators");
+    } else {
+      skylanders::UseSharedDataFolder(paths.user_data_root, paths.cache_root, "Imaginators");
+    }
     // game_data_root is read from the cvar registry before the config file loads (see
     // ReXApp::SetupEnvironment), so --game_data_root can't be set via imaginatorsrecomp.toml the way
     // portal_mode etc. can. Defaulting to "rom" (relative to the working directory, matching every
@@ -376,6 +385,11 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     // entry for it.
     if (paths.game_data_root.empty()) paths.game_data_root = "rom";
     game_data_root_ = paths.game_data_root;
+    // The title update's exe reads the update from update\ beside rom\ (mounted as update:, where the SDK finds its
+    // default.xexp and the game its archives), unless --update_data_root names a folder.
+    if (paths.update_data_root.empty() && !skylanders::xex::OwnTitleUpdate(SKYLANDERS_XEX_SHA256).empty()) {
+      paths.update_data_root = skylanders::xex::TitleUpdateFolder(paths.game_data_root);
+    }
     if (!REXCVAR_GET(config_file).empty()) {
       paths.config_path = std::filesystem::u8path(REXCVAR_GET(config_file));
     }
@@ -396,11 +410,28 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     const auto result = skylanders::xex::VerifyXex(xex, SKYLANDERS_XEX_SHA256);
     const auto problem = skylanders::xex::DescribeXexProblem(
         xex, result, SKYLANDERS_XEX_SHA256, SKYLANDERS_GAME_TITLE);
-    if (problem.empty()) {
-      REXLOG_INFO("default.xex verified");
+    if (!problem.empty()) Fatal(problem);
+    REXLOG_INFO("default.xex verified");
+    // The title update (xex/title_update.h): its own exe needs its files in update\ and its disc; the exe made from
+    // the disc alone hands over to it when update\ holds it. Any other update there is named and left alone.
+    if (!skylanders::xex::OwnTitleUpdate(SKYLANDERS_XEX_SHA256).empty()) {
+      const auto update_problem = skylanders::xex::OwnTitleUpdateProblem(
+          game_data_root_, result.actual_sha256, SKYLANDERS_XEX_SHA256, SKYLANDERS_GAME_TITLE);
+      if (!update_problem.empty()) Fatal(update_problem);
+      REXLOG_INFO("Title update from {}", skylanders::xex::Utf8(skylanders::xex::TitleUpdateFolder(game_data_root_)));
       return;
     }
-    Fatal(problem);
+    const auto choice = skylanders::xex::ChooseTitleUpdate(game_data_root_, result.actual_sha256,
+                                                           SKYLANDERS_XEX_SHA256, OwnExeName());
+    if (!choice.note.empty()) REXLOG_INFO("{}", choice.note);
+    if (choice.exe.empty()) return;
+    rex::FlushLogging();
+    // That exe claims its own data folder; this one lets go of the game's first, as SuperChargers' discs do.
+    skylanders::ReleaseDataFolders();
+    if (const auto code = skylanders::xex::RunSiblingBuild(choice.exe)) std::_Exit(*code);
+    // Not there or not started: the game without the update, on a folder this run no longer claims (rare: a
+    // broken install), said in the log.
+    REXLOG_ERROR("Could not start {}; playing without the title update", choice.exe);
   }
 
  private:
@@ -420,6 +451,19 @@ class ImaginatorsrecompApp : public rex::ReXApp {
         !rex::cvar::SetFlagAsProgramDefault(name, value)) {
       REXLOG_WARN("Could not set {} to {}", name, value);
     }
+  }
+
+  // This exe's file name, for the update check (an exe never hands over to itself).
+  static std::string OwnExeName() {
+#ifdef _WIN32
+    wchar_t own[32768];
+    const DWORD n = GetModuleFileNameW(nullptr, own, 32768);
+    if (n == 0 || n >= 32768) return {};
+    return skylanders::xex::Utf8(std::filesystem::path(std::wstring(own, n)).filename());
+#else
+    std::error_code ec;
+    return skylanders::xex::Utf8(std::filesystem::read_symlink("/proc/self/exe", ec).filename());
+#endif
   }
 
   [[noreturn]] static void Fatal(const std::string& message) {
