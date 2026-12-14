@@ -194,8 +194,9 @@ update the port is made for.
 3. Start the game as always. It sees the update and starts the update's exe by itself; the title screen
    says 1.1.0.
 
-With the update the game keeps its saves in its own folder, `Imaginators Update` next to `Imaginators`.
-The first start copies your saves over once. The game itself says that a save played with the update
+With the update the game keeps its saves in its own folder, `Imaginators Update` next to `Imaginators`
+(with a data folder of your own, such as a Core of Light profile, the same name plus ` Update` next to
+it). The first start copies your saves over once. The game itself says that a save played with the update
 only loads with the update, so your saves without it stay as they are. Take the `update` folder away
 to play without the update again.
 
