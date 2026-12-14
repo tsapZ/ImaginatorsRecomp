@@ -22,6 +22,9 @@ WizardStyle=modern
 
 [Files]
 Source: "staging\imaginatorsrecompiled.exe"; DestDir: "{app}"; Flags: ignoreversion
+; The exe recompiled from the USA disc with its title update 1.1.0 (README, The title update): the game starts it
+; itself when update\ beside rom\ holds that update. Installed always, so adding the update needs no new setup.
+Source: "staging\imaginatorsrecompiled_update.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "staging\*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "staging\imaginatorsrecomp_xexcheck.exe"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "settings_template.toml"; DestDir: "{tmp}"; Flags: dontcopy
