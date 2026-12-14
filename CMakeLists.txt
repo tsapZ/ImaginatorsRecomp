@@ -129,4 +129,4 @@ skylanders_game_icon(imaginatorsrecompiled "${CMAKE_CURRENT_SOURCE_DIR}/rom")
 # holds that update and the disc is the US one (skylanders-portal src/xex/title_update.h).
 skylanders_game_xex(TARGET imaginatorsrecompiled PREFIX imaginatorsrecomp TITLE "Skylanders: Imaginators"
                     HASH_FILE "${CMAKE_CURRENT_SOURCE_DIR}/docs/game/default.xex.sha256"
-                    UPDATES "imaginatorsrecompiled_update@591d84c9da765c22ca6d4aef554324b8c01ca184c343b6b31c1d240b6506842b@059ed17ca0a457f05deb3d5ccde742528dc92dcb678844cab1e7415d7786e34")
+                    UPDATES "imaginatorsrecompiled_update@591d84c9da765c22ca6d4aef554324b8c01ca184c343b6b31c1d240b6506842b@059ed17ca0a457f05deb3d5ccde742528dc92dcb678844cab1e7415d7786e34b")

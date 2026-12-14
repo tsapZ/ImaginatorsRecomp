@@ -412,6 +412,9 @@ class ImaginatorsrecompApp : public rex::ReXApp {
         xex, result, SKYLANDERS_XEX_SHA256, SKYLANDERS_GAME_TITLE);
     if (!problem.empty()) Fatal(problem);
     REXLOG_INFO("default.xex verified");
+    // A title update beside the disc's default.xex: the SDK would apply it to this exe, whose code is the disc's.
+    const auto stray_update = skylanders::xex::RomTitleUpdateProblem(game_data_root_, SKYLANDERS_XEX_SHA256);
+    if (!stray_update.empty()) Fatal(stray_update);
     // The title update (xex/title_update.h): its own exe needs its files in update\ and its disc; the exe made from
     // the disc alone hands over to it when update\ holds it. Any other update there is named and left alone.
     if (!skylanders::xex::OwnTitleUpdate(SKYLANDERS_XEX_SHA256).empty()) {
