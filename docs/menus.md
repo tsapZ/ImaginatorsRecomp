@@ -78,6 +78,9 @@ the figures on the emulated portal, A marks one to take off, Continue takes them
   which player the keyboard is; the info panel shows the buttons on the game's own controller
   picture.
 - **Extras:** Nightmare from the start (`nightmare_from_start`, off; the save isn't changed);
+  older Skylanders at full strength (`older_skylanders_full_strength`, off; Core of Light #201: the
+  game's 0.65 damage dealt and 1.5 damage taken for toys from the earlier games become the
+  Imaginators toys' 1.0; no cheat);
   no health loss (`cheat_no_health_loss`, off; a cheat: achievements don't
   unlock while it's on; the game's own god mode, only the players' Skylanders are spared);
   gong for everyone (`cheat_gong_for_everyone`, off; a cheat: any Skylander can ring the battle
