@@ -238,22 +238,23 @@ name = "GodModeKeptOffHook"
 registers = []
 
 # Older Skylanders at full strength (src/hooks/toy_year_damage_hook.cpp, Core of Light #201): sub_82F4A728 is the
-# damage calculation; r11 there is the one CToyYearDamageModifiers (systemData.igz, global 0x837F4680: +8/+C
-# Imaginators toys' incoming/outgoing 1.0, +10/+14 every other toy's 1.5/0.65). 0x82F4A8FC is lfs f30,20(r11), the
-# outgoing multiplier of an attacker whose toy game isn't Imaginators (5); 0x82F4AA40 is lfs f0,16(r11), the same
-# for a victim's incoming one. Found 2026-12-15 from the member names in the image and a kit read watch on the 0.65
-# (5 reads while Chop Chop attacked, all here). While older_skylanders_full_strength is on (off by default) the hooks
-# move r11 back by 8, so those toys read the Imaginators toys' own value; r11 is loaded anew before its next use
-# after both. Off, they return at once; nothing is written to the game's memory.
+# damage calculation; it multiplies by one of the CToyYearDamageModifiers floats (systemData.igz: Imaginators toys'
+# incoming/outgoing 1.0, every other toy's 1.5/0.65) after asking the attacker's and then the victim's toy for its
+# game. 0x82F4A8EC (attacker) and 0x82F4AA28 (victim) are those two `cmpwi cr6,r3,5` (5 = Imaginators). Found
+# 2026-12-15 from the member names in the image and a kit read watch on the 0.65 (5 reads while Chop Chop attacked,
+# all in this function). While older_skylanders_full_strength is on (off by default) the hooks make an older toy's
+# game 5, so the game's own branch takes the Imaginators value; r3 is loaded anew before its next use after both. A
+# character without a toy never reaches the compares. Off, they return at once; nothing is written to the game's
+# memory.
 [[midasm_hook]]
-address = 0x82F4A8FC
+address = 0x82F4A8EC
 name = "ToyYearOutgoingHook"
-registers = ["r11"]
+registers = ["r3"]
 
 [[midasm_hook]]
-address = 0x82F4AA40
+address = 0x82F4AA28
 name = "ToyYearIncomingHook"
-registers = ["r11"]
+registers = ["r3"]
 
 # Gong for everyone (src/hooks/gong_cheat_hook.cpp, Imaginators #20): sub_82DFA750 is the native of
 # the script binding isSensei; 0x82DFA790 is the clrlwi right after its call to sub_82D1D220 (toy id
