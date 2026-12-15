@@ -330,3 +330,15 @@ registers = ["f1"]
 address = 0x8270E638
 name = "MovieEndCheckHook"
 registers = ["r31"]
+
+# 0x828E647C is the call in sub_828E63C8 (the game's path for an archive it opens: "%s.pak" or, when that
+# isn't there, "app:/archives/%s.pak", strings 0x82016F78 / 0x82016F60, with the archive's name at +568 of its
+# record) that stores the finished path; r4 points to its text. Found 2026-12-15 by following the update's archive
+# loader (sub_828E64A8) to the path it opens. The title update's levels (Level_515, Level_516) are archives inside
+# update.pak, which no file open names, so the Where line hears them here (src/hooks/where_hook.cpp
+# ArchivePathBuilt, skylanders-portal NoteArchiveOpened). It only reads the text; the game's levels are named by
+# their file opens as before, the same name twice.
+[[midasm_hook]]
+address = 0x828E647C
+name = "ArchivePathBuilt"
+registers = ["r4"]
