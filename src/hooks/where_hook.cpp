@@ -2,7 +2,8 @@
 //
 // The level: the level archive the game opened last (rom\archives: Overland_Map, the map between
 // the levels; Level_500 to Level_512, Level_Crash, Hub_2016, EA_01 to EA_10, PU_*, the adventure
-// packs APA1-4, APL1-4, APS1-4; their sound banks, cutscenes and figure parts are other archives).
+// packs APA1-4, APL1-4, APS1-4; their sound banks, cutscenes and figure parts are other archives). The title
+// update's Level_515 and Level_516 are inside update.pak: ArchivePathBuilt hears their paths.
 //
 // The player: CPlayerJumpComponent's stuck-falling check, sub_82EEB308, runs once a frame for every
 // player (from the component's update sub_82EEB628; stuck_falling_hook.cpp has midasm hooks inside
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <regex>
 #include <span>
@@ -25,6 +27,7 @@
 #include <rex/logging.h>
 #include <rex/memory/utils.h>
 #include <rex/ppc/context.h>
+#include <rex/system/kernel_state.h>
 
 #include "dev/where.h"
 #include "portal/run_logic.h"
@@ -171,6 +174,14 @@ void InstallWhere(const std::filesystem::path& user_data_root) {
 }
 
 }  // namespace imaginatorsrecomp
+
+// The path of an archive the game is about to open, as sub_828E63C8 built it (config/default.toml ArchivePathBuilt):
+// the title update's levels are archives inside update.pak, which no file open names. Loads only, a few per level.
+void ArchivePathBuilt(PPCRegister& r4) {
+  if (!GuestPointer(r4.u32)) return;
+  const char* text = reinterpret_cast<const char*>(rex::system::kernel_state()->memory()->virtual_membase() + r4.u32);
+  skylanders::dev::NoteArchiveOpened(std::string_view(text, strnlen(text, 260)));
+}
 
 extern "C" void __imp__sub_82EEB308(PPCContext& __restrict ctx, uint8_t* base);
 
