@@ -191,6 +191,50 @@ address = 0x82A4EE60
 name = "SkipTalksAutoSkipHook"
 registers = ["r11"]
 
+# The game's clock and six timers add up their time in whole ticks of 1/8192 s and lose what is cut off each frame, which
+# in very slow motion above 60 FPS is all of it: at game speed 0.01 and 120 FPS the game's time stands still (measured in
+# SuperChargers, the same code, 2026-12-16; Core of Light #230). Each address is the fctiwz that cuts the frame's ticks:
+# 0x828EF1D8 the clock (sub_828EF040, +0x1C the game time), 0x82F64924 (+0x50), 0x8307CBFC (+0x28), 0x83081320 (+0x14),
+# 0x830174A4 (+0x180), 0x82E70C10 (+0x1C) and 0x82E71C20 (+0x1C) the timers, with the ticks in the first register and the
+# object they go to in the second. Found by the shape of SuperChargers' functions and the constant (-8192.0 at
+# 0x82016A6C). src/hooks/tick_rest_hook.cpp keeps the rest for the object's next frame. Safe: the ticks stay a whole
+# number, no function reads the register again before it is written anew, and over a second the sum differs from the
+# game's own by less than one tick per frame.
+[[midasm_hook]]
+address = 0x828EF1D8
+name = "TickRestHook"
+registers = ["f13", "r31"]
+
+[[midasm_hook]]
+address = 0x82F64924
+name = "TickRestHook"
+registers = ["f12", "r31"]
+
+[[midasm_hook]]
+address = 0x8307CBFC
+name = "TickRestHook"
+registers = ["f12", "r31"]
+
+[[midasm_hook]]
+address = 0x83081320
+name = "TickRestHook"
+registers = ["f0", "r3"]
+
+[[midasm_hook]]
+address = 0x830174A4
+name = "TickRestHook"
+registers = ["f12", "r31"]
+
+[[midasm_hook]]
+address = 0x82E70C10
+name = "TickRestHook"
+registers = ["f12", "r3"]
+
+[[midasm_hook]]
+address = 0x82E71C20
+name = "TickRestHook"
+registers = ["f11", "r31"]
+
 # 0x82EEB308 is CPlayerJumpComponent's per-frame "stuck while falling" check, as SuperChargers'
 # sub_82F949B8 and Swap Force's sub_82A4A828: a falling player who moved less than a distance since
 # the last frame runs the stuck timer (+0xA0), and after CPlayerSystemData._stuckFallingTime
