@@ -80,6 +80,7 @@ set(IMAGINATORSRECOMP_SOURCES
     src/hooks/scene_size_hook.cpp
     src/hooks/skip_talks_hook.cpp
     src/hooks/stuck_falling_hook.cpp
+    src/hooks/tick_rest_hook.cpp
     src/hooks/ultrawide_hook.cpp
     src/hooks/where_hook.cpp
     src/localization.cpp
