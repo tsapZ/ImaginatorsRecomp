@@ -935,3 +935,7 @@ above and docs/roadmap.md.
 - Extras > Gong for everyone answers isSensei with yes for the gong's own script only (Core of Light #260: with a
   yes for every script the floor buttons of Cradle of Creation and of level 509 did nothing). The hook moved to the
   wrapper sub_82B3DCD8, where the asking script's class is known (src/hooks/gong_cheat_hook.cpp)
+
+## 2026-12-17: shared libraries
+
+- Much faster on Intel graphics before Arc (Direct3D 12); the Vulkan presenter keeps its pipeline between frames; the Native renderer uses its images again; hiding games in the portal menu with a trap or item on the portal no longer crashes
