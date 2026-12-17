@@ -929,3 +929,9 @@ above and docs/roadmap.md.
 ## 2026-12-16: shared libraries
 
 - Portal menu: a trap's list shows the villains you have caught first; the card stands for the trap put on last
+
+## 2026-12-17: gong for everyone, only the gong
+
+- Extras > Gong for everyone answers isSensei with yes for the gong's own script only (Core of Light #260: with a
+  yes for every script the floor buttons of Cradle of Creation and of level 509 did nothing). The hook moved to the
+  wrapper sub_82B3DCD8, where the asking script's class is known (src/hooks/gong_cheat_hook.cpp)

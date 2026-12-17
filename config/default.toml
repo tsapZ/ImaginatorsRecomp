@@ -281,17 +281,17 @@ address = 0x82A117C0
 name = "GodModeKeptOffHook"
 registers = []
 
-# Gong for everyone (src/hooks/gong_cheat_hook.cpp, Imaginators #20): sub_82DFA750 is the native of
-# the script binding isSensei; 0x82DFA790 is the clrlwi right after its call to sub_82D1D220 (toy id
-# 600-650), r3 the answer. The hook makes it yes while cheat_gong_for_everyone is on (off by
-# default), for every script that asks isSensei (in test runs: the gong, and ten scripts at a
-# figure's arrival; no Sky-Chi meter came up, the figure file stayed the same as without the
-# cheat). The native code's other callers of sub_82D1D220 keep the real answer. How it was found
-# and tested: the .cpp's header.
+# Gong for everyone (src/hooks/gong_cheat_hook.cpp, Imaginators #20): sub_82B3DCD8 is the wrapper of
+# the script binding isSensei; 0x82B3DD30 is the lwz right after its call to the native (toy id
+# 600-650), r30 the script call's frame, the answer and its negation on the stack at r1+80 and +81,
+# read by the next instructions. While cheat_gong_for_everyone is on (off by default) the hook makes
+# the answer yes for the gong's own script and no other: the floor buttons of levels 508 and 509 ask
+# too and stopped working with a yes (Core of Light #260). How it was found and tested: the .cpp's
+# header.
 [[midasm_hook]]
-address = 0x82DFA790
+address = 0x82B3DD30
 name = "GongSenseiHook"
-registers = ["r3"]
+registers = ["r30", "r1"]
 
 # Extras: always crit, elemental power, gold and XP multipliers (src/hooks/attribute_cheats_hook.cpp, as
 # in Swap Force). Each hook changes one value in a register, only while its cheat is on. 0x82F40718: in the
