@@ -228,8 +228,9 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     // The figure pictures this game reads from the disc, also as files for the Core of Light
     // launcher's figure library (Documents\Skylanders\Pictures\Imaginators). Pictures version 2:
     // since 0.7.0-beta.4 the sharper icons of 49 characters (toy_images.cpp, Core of Light #171);
-    // the launcher's older, softer files of them are written anew once.
-    skylanders::StartFigurePictureCache(skylanders::SharedPicturesDir(user_data_root(), "Imaginators"), 2);
+    // the launcher's older, softer files of them are written anew once. Version 3: 18 variants of
+    // older games with their own picture (toy_images.cpp FindVariant, Core of Light #247).
+    skylanders::StartFigurePictureCache(skylanders::SharedPicturesDir(user_data_root(), "Imaginators"), 3);
     // And the title music, once (title_music.h).
     skylanders::StartTitleMusicExport(game_data_root(), TitleMusic(),
                                       skylanders::SharedPicturesDir(user_data_root(), "Imaginators"));
