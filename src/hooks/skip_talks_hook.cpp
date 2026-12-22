@@ -71,3 +71,22 @@ REX_HOOK_RAW(sub_829BAD98) {
   }
   __imp__sub_829BAD98(ctx, base);
 }
+
+// The talk box's press handler (the twin of SuperChargers' sub_82EF12D0). Its "may this talk be skipped" is
+// sub_824F59E0, which always says yes here, so any press brings up "press Y to skip" and only Y then ends the talk.
+// With skip_talks on a new B in a talk taps Y, as in SuperChargers (Core of Light #288).
+REX_EXTERN(__imp__sub_82E31BD0);  // the talk box's press handler (original)
+
+REX_HOOK_RAW(sub_82E31BD0) {
+  __imp__sub_82E31BD0(ctx, base);
+  if (!REXCVAR_GET(skip_talks)) return;
+  bool tap = false;
+  {
+    std::lock_guard lock(g_mutex);
+    tap = (skylanders::menu_input::TakeNewSkipPresses() & 0x2000) != 0;
+  }
+  if (!tap || skylanders::menu_input::MenuOpen()) return;
+  // Y for every player: the presses don't say whose B it was, and a talk is everyone's.
+  for (uint32_t user = 0; user < 4; ++user) skylanders::menu_input::TapButton(user, 0x8000);
+  REXLOG_INFO("Skip talks: B skips the talk");
+}
