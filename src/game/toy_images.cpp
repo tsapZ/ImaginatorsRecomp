@@ -153,6 +153,9 @@ constexpr std::string_view kElementTexture = "textures@!UI_TFB!MenuComponents!El
 constexpr std::string_view kElementSuffix = "`tga,101.igz";
 constexpr char kCoinArchive[] = "JuiceDomain_ActionPacks.pak";
 constexpr std::string_view kCoinTexture = "textures@!ui!AbilityShop_2015!coin_icon`tga,101.igz";
+// The Senseis' symbol (120x120, a golden bud between two leaves), in permanent.pak: the menu's small mark on them.
+constexpr char kSenseiArchive[] = "permanent.pak";
+constexpr std::string_view kSenseiTexture = "textures@!UI_TFB!MenuComponents!ClassIcon_Sensei3`tga,101.igz";
 // The menu's element names (portal_menu.h's "element:<name>" keys). Kaos is Kaos's own element
 // (ElementIcon_Kaos; the menu has it since 2026-12-02, Core of Light #71).
 constexpr std::string_view kElements[] = {"magic", "earth", "water", "fire",  "tech",
@@ -595,8 +598,8 @@ std::shared_ptr<FigureImage> Medallion(const FigureImage& picture) {
 
 // The menu's symbols in `archive`: the element badges (kElementTexture + <Element> +
 // kElementSuffix) as "element:<element>", the coin (kCoinTexture) as "ui:gold", the terrain
-// symbols as "vehicle:land" / "vehicle:sky" / "vehicle:sea" and the class medallions as
-// "class:<picture>". Returns how many it read.
+// symbols as "vehicle:land" / "vehicle:sky" / "vehicle:sea", the class medallions as
+// "class:<picture>" and the Senseis' symbol as "kind:sensei". Returns how many it read.
 int IndexArt(const IgaArchive& archive, IconMap& icons) {
   int count = 0;
   for (size_t i = 0; i < archive.size(); ++i) {
@@ -605,6 +608,8 @@ int IndexArt(const IgaArchive& archive, IconMap& icons) {
     bool medallion = false;
     if (EndsWith(name, kCoinTexture)) {
       key = "ui:gold";
+    } else if (EndsWith(name, kSenseiTexture)) {
+      key = "kind:sensei";
     } else if (const size_t at = name.find(kTerrainTexture);
                at != std::string::npos && EndsWith(name, kTerrainSuffix)) {
       const std::string kind = name.substr(at + kTerrainTexture.size(),
@@ -685,7 +690,7 @@ void Load(std::filesystem::path rom) {
   const int items = IndexItemPictures(rom / "archives", icons);
   REXLOG_INFO("Toy images: {} of {} item pictures from other screens", items, std::size(kItemPictures));
   int symbols = 0;
-  for (const char* name : {kElementArchive, kCoinArchive, kTerrainArchive, kClassArchive}) {
+  for (const char* name : {kElementArchive, kCoinArchive, kTerrainArchive, kClassArchive, kSenseiArchive}) {
     if (auto art = IgaArchive::Open(rom / "archives" / name)) symbols += IndexArt(*art, icons);
   }
   if (auto controls = IgaArchive::Open(rom / "archives" / "Controller_SchemeXenon.pak")) {
