@@ -30,6 +30,7 @@
 #include <rex/system/kernel_state.h>
 
 #include "dev/where.h"
+#include "portal_rex/player_places.h"
 #include "portal/run_logic.h"
 #include "portal/vv_save.h"
 #include "portal_rex/portal_menu.h"
@@ -183,6 +184,23 @@ void ArchivePathBuilt(PPCRegister& r4) {
   skylanders::dev::NoteArchiveOpened(std::string_view(text, strnlen(text, 260)));
 }
 
+// The swap wheel over the Skylander (player_place_hook.cpp, Core of Light #280): a point over his head, about his height above
+// the place at his feet.
+constexpr float kOverHead = 150.0f;
+
+namespace {
+// The number of the player this Skylander belongs to, 0 for player 1, 4 for nobody's: the entity's handle at +240 leads to
+// their CPlayer (sub_829ED570 takes the same way), whose _playerId is at +64. A handle's object is at its +20 when none of
+// the bits 0x30000000 is set in its first word (else it goes through a lock, and that frame is left out).
+uint32_t PlayerOf(uint8_t* base, uint32_t entity) {
+  const uint32_t handle = Load32(base, entity + 240);
+  if (!GuestPointer(handle) || (Load32(base, handle) & 0x30000000)) return 4;
+  const uint32_t player = Load32(base, handle + 20);
+  return GuestPointer(player) ? Load32(base, player + 64) : 4;
+}
+
+}  // namespace
+
 extern "C" void __imp__sub_82EEB308(PPCContext& __restrict ctx, uint8_t* base);
 
 REX_HOOK_RAW(sub_82EEB308) {
@@ -192,6 +210,10 @@ REX_HOOK_RAW(sub_82EEB308) {
     const float x = LoadFloat(base, entity + 16), y = LoadFloat(base, entity + 20);
     const bool relative = Load32(base, entity + 8) != 0;
     skylanders::dev::ReportPlayerFrame(component, x, y, LoadFloat(base, entity + 24), relative);
+    // In a vehicle the place is the seat's, in the vehicle: none then.
+    if (!relative && skylanders::PlayerPlacesWanted()) {
+      skylanders::NotePlayerPlace(PlayerOf(base, entity), x, y, LoadFloat(base, entity + 24) + kOverHead);
+    }
     // A part of a level that needs the console's 30 FPS (frame_rate_hook.cpp, Core of Light #192).
     imaginatorsrecomp::NoteFrameRateSection(component, x, y);
   }
