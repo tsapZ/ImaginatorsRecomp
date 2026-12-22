@@ -23,8 +23,8 @@ void StopMagicMomentWatch();
 // CMagicMoment state but Inactive, as of the last poll.
 bool MagicMomentActive();
 
-// The player (0-3) whose Skylander the game takes the health bar's portrait of right now (the state TakeHudPortrait);
-// none otherwise. Any thread.
+// The player (0-3) whose Skylander arrives right now, for the health bar's portrait the game takes of it (the state
+// TakeHudPortrait and the ones around it); none otherwise. Any thread.
 std::optional<uint32_t> PortraitPlayer(rex::memory::Memory* memory);
 
 }  // namespace imaginatorsrecomp

@@ -56,6 +56,7 @@ void HandOverPortrait(rex::memory::Memory* memory, uint32_t destination, uint32_
     if (!value || *value > 4096) return;
     at[i] = *value;
   }
+  REXLOG_DEBUG("Portrait: rect {},{} to {},{} at {},{}, pitch {}", r[0], r[1], r[2], r[3], at[0], at[1], pitch);
   if (r[2] <= r[0] || r[3] <= r[1]) return;
   const uint32_t width = r[2] - r[0], height = r[3] - r[1], side = std::min(width, height);
   if (side < 64 || side > 1024 || pitch < (at[0] + width) * 4 || pitch > 65536) return;

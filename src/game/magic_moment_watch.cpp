@@ -53,7 +53,7 @@ constexpr uint32_t kStateIdle = 5;
 // A player's Skylander died: the game waits for another one in this state (SuperChargers' 14 one lower: this game has no FirstVehicleSequence, so IdleOutro is 7 here and 8 there, Error 16 here and 17 there; seen in the owner's log of 2026-10-25, 34 s in 13 until he put another Skylander on).
 constexpr uint32_t kStateDead = 13;
 constexpr uint32_t kStateError = 16;
-constexpr uint32_t kStateTakePortrait = 21;
+constexpr uint32_t kStateArrival = 10;  // then 21 (TakeHudPortrait), 11, 12
 constexpr uint32_t kLastState = 21;
 // The portal check's reasons (Swap Force's EMagicMomentReason values, which the portal menu
 // library uses).
@@ -199,7 +199,12 @@ std::optional<uint32_t> PortraitPlayer(rex::memory::Memory* memory) {
   if (!instance || !*instance) return std::nullopt;
   const auto state = ReadGuest32(memory, *instance + kStateOffset);
   const auto player = ReadGuest32(memory, *instance + kPlayerOffset);
-  if (!state || *state != kStateTakePortrait || !player || *player >= 4) return std::nullopt;
+  if (!state || !player) return std::nullopt;
+  // The call can come when the state has already gone on (21 to 11, 12), so any state from the arrival on counts.
+  if (*state < kStateArrival || *state > kLastState || *state == kStateDead || *state == kStateError || *player >= 4) {
+    REXLOG_INFO("Magic moment: a portrait in state {}, player {}: not an arrival's", *state, int32_t(*player) + 1);
+    return std::nullopt;
+  }
   return *player;
 }
 
