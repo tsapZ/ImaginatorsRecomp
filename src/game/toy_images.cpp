@@ -71,6 +71,12 @@
 // calls the toy's lowest variant (the Dragonfire Cannon is 0x1206), and keeps what the catalog adds
 // to that ("Sunscraper Spire (LightCore)" -> "Sonnenkratzer (LightCore)"); the others keep the
 // catalog's more specific name ("Platinum Treasure Chest").
+//
+// The magic items without a collection material (Core of Light #291: they showed the menu's placeholder) take theirs from
+// the game's other screens (kItemPictures, the archives searched by name 2026-12-22): the trophies from the Action Packs'
+// trophy screen, Sheep Wreck Island and the Tower of Time from the Legendary Treasure list, the two expansion packs from
+// the collection tracker, the mystery chests from the screen that opens them.
+// They come in every shape, so they are cut to what is visible and centred (portal/centred_picture.h).
 
 #include "toy_images.h"
 
@@ -99,6 +105,7 @@
 #include "alchemy/iga_archive.h"
 #include "alchemy/igz_file.h"
 #include "portal_rex/menu_draw.h"
+#include "portal/centred_picture.h"
 #include "portal/figure_catalog.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/run_rules.h"
@@ -219,6 +226,32 @@ constexpr uint16_t kAnyYear = 0xF000;
 // variants their own picture that showed the plain toy's (Core of Light #247), 16 by the 2015 bit (Dark Spitfire,
 // Legendary Hurricane Jet-Vac, Ultimate Kaos Trap, ...) and 2 by any year (Winterfest Lob-Star, Spring Ahead Dive Bomber).
 // This game's own chase variants (Pink Barbella, ...) have no entry of their own on the disc and keep the plain picture.
+
+// The items' pictures from other screens (see the top of this file). A chest is two textures over each other, its body and
+// its closed lid. `deco`: the variant's deco id, or kAnyDeco; the first entry that fits counts.
+constexpr int kAnyDeco = -1;
+struct ItemPicture {
+  uint16_t id;
+  int deco;
+  const char* archive;
+  std::string_view texture;
+  std::string_view lid;
+};
+constexpr ItemPicture kItemPictures[] = {
+    {3300, kAnyDeco, "CollectibleTrackerIcons.pak", "!LegendaryTreasure_SheepWreckIsland`tga,101.igz", {}},
+    {3301, kAnyDeco, "CollectibleTrackerIcons.pak", "!LegendaryTreasure_TowerOfTime`tga,101.igz", {}},
+    {310, kAnyDeco, "CollectibleTrackerIcons.pak", "!2016ExpansionToys!Collections_Observatory`tga,101.igz", {}},
+    {311, kAnyDeco, "CollectibleTrackerIcons.pak", "!2016ExpansionToys!Collections_TreeHouse`tga,101.igz", {}},
+    {3500, kAnyDeco, "AP_TeamSelection.pak", "!Trophies!SkyTrophy_Unlocked`tga,101.igz", {}},
+    {3501, kAnyDeco, "AP_TeamSelection.pak", "!Trophies!LandTrophy_Unlocked`tga,101.igz", {}},
+    {3502, kAnyDeco, "AP_TeamSelection.pak", "!Trophies!SeaTrophy_Unlocked`tga,101.igz", {}},
+    {3503, kAnyDeco, "AP_Trophies.pak", "!Trophies!KaosTrophy_Unlocked`tga,101.igz", {}},
+    {235, 1, "CYOSTreasureChestReveal.pak", "!TreasureChestBronze_000`tga,101.igz", "!TreasureChestBronze_001`tga,101.igz"},
+    {235, 2, "CYOSTreasureChestReveal.pak", "!TreasureChestSilver_000`tga,101.igz", "!TreasureChestSilver_001`tga,101.igz"},
+    {235, 3, "CYOSTreasureChestReveal.pak", "!TreasureChestGold_000`tga,101.igz", "!TreasureChestGold_001`tga,101.igz"},
+    // The blue chests of the level packs: the game's blue chest is its platinum one.
+    {235, kAnyDeco, "CYOSTreasureChestReveal.pak", "!TreasureChestPlatinum_000`tga,101.igz", "!TreasureChestPlatinum_001`tga,101.igz"},
+};
 
 struct Toy {
   std::string material;                                   // the default collection material
@@ -607,6 +640,34 @@ int IndexArt(const IgaArchive& archive, IconMap& icons) {
   return count;
 }
 
+// The items' pictures (kItemPictures) by their texture's name. Returns how many it read.
+int IndexItemPictures(const std::filesystem::path& archives, IconMap& icons) {
+  int count = 0;
+  std::optional<IgaArchive> archive;
+  const char* open = nullptr;
+  for (const ItemPicture& item : kItemPictures) {
+    if (!open || std::string_view(open) != item.archive) {
+      archive = IgaArchive::Open(archives / item.archive);
+      open = item.archive;
+    }
+    if (!archive) continue;
+    std::shared_ptr<FigureImage> body, lid;
+    for (size_t i = 0; i < archive->size(); ++i) {
+      const std::string& name = archive->name(i);
+      if (!body && EndsWith(name, item.texture)) body = ReadPicture(*archive, i);
+      if (!lid && !item.lid.empty() && EndsWith(name, item.lid)) lid = ReadPicture(*archive, i);
+    }
+    auto picture = body ? skylanders::portal::CentredPicture(std::vector{body, lid}) : nullptr;
+    if (!picture) {
+      REXLOG_WARN("Toy images: no picture for item {} in {}", item.id, item.archive);
+      continue;
+    }
+    icons[std::string(item.texture)] = std::move(picture);
+    ++count;
+  }
+  return count;
+}
+
 void Load(std::filesystem::path rom) {
   const auto start = Clock::now();
   auto toydata = IgaArchive::Open(rom / "archives" / kToyDataArchive);
@@ -621,6 +682,8 @@ void Load(std::filesystem::path rom) {
   auto tracker = IgaArchive::Open(rom / "archives" / kTrackerArchive);
   const SharpMap sharp = tracker ? IndexSharpIcons(*tracker) : SharpMap{};
   IndexIcons(*materials, icons, tracker ? &*tracker : nullptr, sharp);
+  const int items = IndexItemPictures(rom / "archives", icons);
+  REXLOG_INFO("Toy images: {} of {} item pictures from other screens", items, std::size(kItemPictures));
   int symbols = 0;
   for (const char* name : {kElementArchive, kCoinArchive, kTerrainArchive, kClassArchive}) {
     if (auto art = IgaArchive::Open(rom / "archives" / name)) symbols += IndexArt(*art, icons);
@@ -721,13 +784,17 @@ std::optional<skylanders::run::CrystalClass> CrystalClassOf(uint8_t number) {
 std::shared_ptr<const FigureImage> Lookup(uint16_t id, uint16_t variant) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!g_ready) return nullptr;
-  auto it = g_toys.find(id);
-  if (it == g_toys.end()) return nullptr;
-  const Toy& toy = it->second;
-  if (auto v = FindVariant(toy.variants, variant); v != toy.variants.end()) {
-    if (auto icon = Icon(v->second)) return icon;
+  if (auto it = g_toys.find(id); it != g_toys.end()) {
+    const Toy& toy = it->second;
+    if (auto v = FindVariant(toy.variants, variant); v != toy.variants.end()) {
+      if (auto icon = Icon(v->second)) return icon;
+    }
+    if (auto icon = Icon(toy.material)) return icon;
   }
-  return Icon(toy.material);
+  for (const ItemPicture& item : kItemPictures) {
+    if (item.id == id && (item.deco == kAnyDeco || item.deco == (variant & kDecoIdMask))) return Icon(std::string(item.texture));
+  }
+  return nullptr;
 }
 
 std::optional<std::string> GermanName(uint16_t id, uint16_t variant) {

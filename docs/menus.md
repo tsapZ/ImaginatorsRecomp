@@ -9,6 +9,8 @@ and hide all input from the game while they are open. They speak the language th
 |---|---|---|---|
 | Portal menu: put Skylanders, vehicles, creation crystals and items on the portal | Guide (Xbox), Back + Start, hold Back | F6 | `portal_menu_open_buttons`, `bind_portal_menu` |
 | Portal overview: what is on the portal, taken off one by one (the item too) without lifting the Skylander | Back + Y | F5 | `portal_item_off_buttons`, `bind_portal_item_off` |
+| Quick swap: the Skylander played before goes back on the portal | Back + X | F2 | `portal_quick_swap_buttons` |
+| Swap wheel: hold the button, point at one of the last or pinned Skylanders with the right stick, let go | none set, F4 > Controls | | `portal_swap_wheel_buttons`, `portal_swap_wheel_place` |
 | Player menu: which controller is which player | L3 + R3, or F4 > Portal > "Open the player menu" | F9 | `player_menu_buttons`, `bind_player_menu` |
 | Settings menu (also over the portal or player menu, which then closes as with B) | Back + RB | F4 | `settings_menu_buttons`, `bind_settings_menu` |
 | Achievements | F4 > Game > Achievements | F7 | `bind_achievements` |
@@ -24,6 +26,13 @@ for a moment, so Back doesn't also open the game's own menu; gameplay buttons ne
 settings menu's own buttons have no "off" choice, so a controller can always get back to it.
 
 ## Portal menu
+
+The chosen Skylander stands in a stone portal, the others in a column per element. LT/RT picks the game, LB/RB what
+of it: Skylanders, magic items, crystals, vehicles, traps (what the game has). X shows the details. "Classic menus" on F4 > Portal
+(`portal_menu_classic`) keeps the earlier look with framed cards, for the F4 menus too. *Menu animations*
+(`portal_menu_animations`) off keeps the portal's light still. R3 pins a Skylander under
+Recent; the pinned ones keep their place on the swap wheel. `portal_swap_row` can also show three of them small above the
+health bar (`swap`: a few seconds after a swap, `always`); it is off and has no entry on F4.
 
 Each player's vehicle goes on next to their Skylander and doesn't lift it. The old sidekicks
 are Minis here and go on as a player's Skylander. Bowser, Donkey Kong and their vehicles aren't listed: the 360 disc doesn't have them (`portal_menu_nintendo = true` lists them anyway). (#7)
@@ -78,6 +87,9 @@ the figures on the emulated portal, A marks one to take off, Continue takes them
   which player the keyboard is; the info panel shows the buttons on the game's own controller
   picture.
 - **Extras:** Nightmare from the start (`nightmare_from_start`, off; the save isn't changed);
+  older Skylanders at full strength (`older_skylanders_full_strength`, off; Core of Light #201: the
+  game's 0.65 damage dealt and 1.5 damage taken for toys from the earlier games become the
+  Imaginators toys' 1.0; no cheat);
   no health loss (`cheat_no_health_loss`, off; a cheat: achievements don't
   unlock while it's on; the game's own god mode, only the players' Skylanders are spared);
   gong for everyone (`cheat_gong_for_everyone`, off; a cheat: any Skylander can ring the battle
