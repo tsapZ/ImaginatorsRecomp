@@ -592,6 +592,19 @@ SettingsPage ExtrasPage() {
        "\n"
        "Dein Spielstand bleibt, wie er ist: Schaltest du das aus, ist Albtraum wieder gesperrt, "
        "bis du ihn freispielst."});
+  // src/hooks/toy_year_damage_hook.cpp (Core of Light #201): no cheat either, the older Skylanders only get the
+  // Imaginators toys' own damage multipliers back (1.0 instead of 0.65 dealt and 1.5 taken).
+  page.settings.push_back(
+      {"older_skylanders_full_strength", "Older Skylanders at full strength",
+       "\xC3\x84ltere Skylander in voller St\xC3\xA4rke",
+       "Imaginators weakens the Skylanders from the earlier games: they deal 0.65 times the damage and "
+       "take 1.5 times as much.\n"
+       "\n"
+       "With this on, they deal and take damage like Imaginators' own Skylanders.",
+       "Imaginators schw\xC3\xA4" "cht die Skylander aus den fr\xC3\xBCheren Spielen: Sie machen nur "
+       "0,65-mal so viel Schaden und bekommen 1,5-mal so viel ab.\n"
+       "\n"
+       "Ist das an, machen und bekommen sie Schaden wie die Skylander aus Imaginators."});
   // The owner's wish (2026-11-03): every cheat below can be hidden (and is switched off then).
   page.settings.push_back(skylanders::ShowCheatsSetting());
   // Off: achievements unlock with cheats on too (on by default; Core of Light Discussion #79).
