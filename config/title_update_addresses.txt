@@ -179,3 +179,8 @@
 82B8E340 82B8E340  KEEP
 82BD0C30 82BD0C30  KEEP
 8329E078 8329E078  KEEP
+824F59E0 824F59E0  KEEP (a comment)
+829ED570 829ED6C8  OK
+82BA8430 82BA9A40  LOOSE, looked at: only constants' addresses differ
+82E31BD0 82E336E8  LOOSE, looked at: only constants' addresses differ
+82EF12D0 82EF12D0  KEEP (SuperChargers' function, in a comment)
