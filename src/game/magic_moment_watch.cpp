@@ -53,6 +53,7 @@ constexpr uint32_t kStateIdle = 5;
 // A player's Skylander died: the game waits for another one in this state (SuperChargers' 14 one lower: this game has no FirstVehicleSequence, so IdleOutro is 7 here and 8 there, Error 16 here and 17 there; seen in the owner's log of 2026-10-25, 34 s in 13 until he put another Skylander on).
 constexpr uint32_t kStateDead = 13;
 constexpr uint32_t kStateError = 16;
+constexpr uint32_t kStateTakePortrait = 21;
 constexpr uint32_t kLastState = 21;
 // The portal check's reasons (Swap Force's EMagicMomentReason values, which the portal menu
 // library uses).
@@ -192,6 +193,15 @@ void StartMagicMomentWatch(rex::memory::Memory* memory) {
 }
 
 bool MagicMomentActive() { return g_active.load(); }
+
+std::optional<uint32_t> PortraitPlayer(rex::memory::Memory* memory) {
+  const auto instance = memory ? ReadGuest32(memory, kMagicMomentInstance) : std::nullopt;
+  if (!instance || !*instance) return std::nullopt;
+  const auto state = ReadGuest32(memory, *instance + kStateOffset);
+  const auto player = ReadGuest32(memory, *instance + kPlayerOffset);
+  if (!state || *state != kStateTakePortrait || !player || *player >= 4) return std::nullopt;
+  return *player;
+}
 
 void StopMagicMomentWatch() {
   g_stop.store(true);

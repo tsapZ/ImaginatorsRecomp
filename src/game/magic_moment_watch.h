@@ -4,6 +4,9 @@
 // el Portal de Poder"), and closes it again if the game stops waiting before a figure was
 // chosen. Reads the game's CMagicMoment state from guest memory; see magic_moment_watch.cpp.
 
+#include <cstdint>
+#include <optional>
+
 namespace rex::memory {
 class Memory;
 }  // namespace rex::memory
@@ -19,5 +22,9 @@ void StopMagicMomentWatch();
 // True while the game runs its figure sequence (asking for a Skylander, bringing one in): any
 // CMagicMoment state but Inactive, as of the last poll.
 bool MagicMomentActive();
+
+// The player (0-3) whose Skylander the game takes the health bar's portrait of right now (the state TakeHudPortrait);
+// none otherwise. Any thread.
+std::optional<uint32_t> PortraitPlayer(rex::memory::Memory* memory);
 
 }  // namespace imaginatorsrecomp
