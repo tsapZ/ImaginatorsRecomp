@@ -2,6 +2,7 @@
 
 | Page | What |
 |---|---|
+| [settings.md](settings.md) | Every setting of the game: what it does, how it starts, what fits which PC |
 | [STATUS.md](STATUS.md) | what works, session by session |
 | [roadmap.md](roadmap.md) | the plan |
 | [game/imaginators.md](game/imaginators.md) | the game and the dump |
