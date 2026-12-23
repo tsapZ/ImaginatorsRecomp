@@ -38,6 +38,8 @@ REXCVAR_DECLARE(int32_t, frame_rate_limit);
 REXCVAR_DECLARE(double, guest_vblank_rate);
 
 namespace imaginatorsrecomp {
+bool WreckingBallInTime();  // wrecking_ball_hook.cpp
+
 namespace {
 
 // Parts of a level whose scripted physics only work at the console's 30 FPS: while a player is in one, the swaps
@@ -54,6 +56,7 @@ struct Section {
 // level map Level_503_WreckingBall.igz (debug\kit\igz_gem_spots.py --name wreck): WreckingBallDetector 8668 -62397,
 // WreckingBall_CrateKillVolume 7301 -64093, WreckingBall_PlatformTarget1 7388 -64185, WreckingBall_BoatHouseVolume
 // 6480 -59595, WreckingBall_ExitVolume 7347 -62638; the box takes them with about 1000 units around.
+// Since 2026-12-23 only when the level's scripts can't be put on time (wrecking_ball_hook.cpp: another disc).
 // To the crane itself since 2026-12-21 (Core of Light #274): WB_Minigame_CraneHead 9915 -62381 stood outside the
 // first box (it ended at 9700), so a player steering from the crane may have counted as outside, which ends the hold.
 // Golden Arcade (Level_500), the duck shooting gallery in Room 2 (Core of Light #192, the same player): above 30 FPS
@@ -129,7 +132,7 @@ uint32_t ThirtyFpsInterval() {
 // The section the hold is for now (a player's last report was in it, not too long ago, and its level is open), or -1.
 int HeldSection() {
   const int level = OpenSectionLevel();
-  if (level < 0) return -1;
+  if (level < 0 || (level == 0 && WreckingBallInTime())) return -1;
   const int64_t now = NowMs();
   for (const PlayerState& p : g_players) {
     if (!p.key.load(std::memory_order_relaxed)) continue;
