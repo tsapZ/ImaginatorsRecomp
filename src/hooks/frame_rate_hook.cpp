@@ -31,6 +31,9 @@
 REXCVAR_DEFINE_INT32(present_interval, 0, "Graphics",
                      "Override the game's presentation interval (vblanks per frame): 0 = game "
                      "default (2, 30 FPS), 1 = 60 FPS and more (up to frame_rate_limit).");
+// Off only to look for what in those parts depends on the frame rate (Core of Light #192, #274).
+REXCVAR_DEFINE_BOOL(frame_rate_hold, true, "Graphics",
+                    "Hold 30 FPS in the few places whose physics only work at the console's frame rate");
 REXCVAR_DECLARE(int32_t, frame_rate_limit);
 REXCVAR_DECLARE(double, guest_vblank_rate);
 
@@ -185,7 +188,7 @@ void SwapIntervalHook(PPCRegister& r3) {
   }
   using namespace imaginatorsrecomp;
   static std::atomic<bool> held{false};
-  if (const int section = HeldSection(); section >= 0) {
+  if (const int section = REXCVAR_GET(frame_rate_hold) ? HeldSection() : -1; section >= 0) {
     const uint32_t interval = ThirtyFpsInterval();
     if (!held.exchange(true)) {
       REXLOG_INFO("Frame rate: 30 FPS for the {} (interval {}); the game's physics there need it",
