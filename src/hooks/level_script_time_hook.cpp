@@ -1,0 +1,182 @@
+// Level scripts that count per frame go by time (Core of Light #192, #274).
+//
+// Some of the levels' scripts add or measure something once per frame, which is right only at the console's 30 FPS:
+//   - Sky Fortress' wrecking ball (Level_503). WreckingBallDetector::update_001 runs every frame (its updater's
+//     interval is -1) and sets Distance = the way the ball went since the last call. That is the hit's speed: a crate
+//     breaks above 5, a vulture flies off above 25. At 60 FPS the ball had to be twice as fast as on the console, so
+//     the bird got up again. CraneGame_Controller adds stick * 7.5 (sideways) and stick * -12.5 (up and down) to the
+//     crane's place: at 60 FPS the crane ran twice as fast.
+//   - Golden Arcade's duck gallery (Level_500). common_Shooting_Gallery adds stick * -0.7 (up and down) and
+//     stick * -1.2 (sideways) degrees to the gun's angle: at 60 FPS it turned twice as fast.
+// All four steering additions sit in the stick listener's "holding" callback. It comes once a frame: the game's update
+// sub_82A43120, called by the main loop, updates the listeners' system once (sub_82903698), that every listener once
+// (CInputListener's sub_829032A0), and sub_828EE478 there calls "holding" once while the stick is off its middle.
+//
+// So the scripts get marks when the game loads them, and the marks are answered in the game's time:
+//   - the steering factors become the next float after them. Where the script interpreter loads a float constant,
+//     ScriptFactorHook turns exactly these into factor * 30 * the frame's time.
+//   - the detector's interval changes from -1 to -30: still "every frame" to the game (it only asks whether it is above
+//     0), but WreckingBallWindowHook knows this updater by it and lets it run once about 1/30 s has gone by. The way it
+//     measures is the console's again, and so are 5 and 25.
+// The frame's time is the game's own: CClock's _gameFrameTime, set at the start of every update (sub_828EF040), in every
+// level. The bytes are looked for whole, all of a game's or none; a library without them (another level's, another
+// disc's) stays as it is, and the 30 FPS hold (frame_rate_hook.cpp) stays for the wrecking ball then. The gallery keeps
+// its hold in any case for now: its two upper targets are not explained by the aim.
+
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <iterator>
+#include <optional>
+#include <span>
+
+#include <rex/logging.h>
+#include <rex/ppc/context.h>
+#include <rex/system/kernel_state.h>
+
+#include "game/guest_memory.h"
+
+namespace imaginatorsrecomp {
+namespace {
+
+constexpr float kWindowMark = -30.0f;
+constexpr uint32_t kWindowMarkBits = 0xC1F00000;
+constexpr float kWindowSeconds = 0.028f;  // one frame at 30 FPS, two at 60, five at 144
+
+// The CClock object's pointer, and its _gameFrameTime in seconds (0.001 to 0.1, times the game's speed).
+constexpr uint32_t kClockPointer = 0x837E4980;
+constexpr uint32_t kGameFrameTime = 0x20;
+
+// The detector's start_001: this.updater.start(-1, null, this.callback).
+constexpr uint8_t kStart[] = {0x02, 0x28, 0x00, 0x00, 0x00, 0x07, 0x28, 0x00, 0x00, 0x00, 0x75, 0x02,
+                              0x7C, 0x00, 0x00, 0x00, 0xCB, 0x22, 0xBF, 0x80, 0x00, 0x00, 0x14, 0x02,
+                              0x7B, 0x00, 0x00, 0x00, 0xB3, 0x28, 0x00, 0x00, 0x00, 0x7D, 0x2A};
+// The crane's op_Addition_001 / _002 from the read of the stick on: call, ldc.r4 factor, mul, this.value, add,
+// this.value =.
+constexpr uint8_t kCraneSideways[] = {0x28, 0x00, 0x00, 0x01, 0x5B, 0x22, 0x40, 0xF0, 0x00, 0x00, 0x5A, 0x02,
+                                      0x7B, 0x00, 0x00, 0x01, 0x15, 0x58, 0x7D, 0x00, 0x00, 0x01, 0x15};
+constexpr uint8_t kCraneUpDown[] = {0x28, 0x00, 0x00, 0x01, 0x5D, 0x22, 0xC1, 0x48, 0x00, 0x00, 0x5A, 0x02,
+                                    0x7B, 0x00, 0x00, 0x01, 0x18, 0x58, 0x7D, 0x00, 0x00, 0x01, 0x18};
+// The gallery's op_Addition_003 / _004 from the read of the stick on: call, ldc.r4 factor, mul, this.velocity =,
+// this.velocity, then the gun's angle (up and down: BaseEntity.Rotation.Y, sideways: this.change), add.
+constexpr uint8_t kGalleryUpDown[] = {0x28, 0x00, 0x00, 0x00, 0x61, 0x22, 0xBF, 0x33, 0x33, 0x33, 0x5A, 0x7D,
+                                      0x00, 0x00, 0x00, 0x8C, 0x02, 0x02, 0x7B, 0x00, 0x00, 0x00, 0x8C, 0x02,
+                                      0x28, 0x00, 0x00, 0x00, 0x1D, 0x28, 0x00, 0x00, 0x00, 0x71, 0x28, 0x00,
+                                      0x00, 0x00, 0xBF, 0x58};
+constexpr uint8_t kGallerySideways[] = {0x28, 0x00, 0x00, 0x00, 0x65, 0x22, 0xBF, 0x99, 0x99, 0x9A, 0x5A, 0x7D,
+                                        0x00, 0x00, 0x00, 0x90, 0x02, 0x02, 0x7B, 0x00, 0x00, 0x00, 0x90, 0x02,
+                                        0x7B, 0x00, 0x00, 0x00, 0x91, 0x58, 0x7D, 0x00, 0x00, 0x00, 0x91};
+
+// One constant of a script: the instructions around it, where its float starts in them, the mark it gets.
+struct Constant {
+  std::span<const uint8_t> code;
+  size_t at;
+  uint32_t mark;
+};
+// A steering factor per frame at 30 FPS, and its mark: the next float away from 0. No script library looked at holds
+// one of the marks itself.
+struct Factor {
+  uint32_t mark;
+  float value;
+};
+constexpr Factor kFactors[] = {
+    {0x40F00001, 7.5f}, {0xC1480001, -12.5f},  // the crane, sideways, up and down
+    {0xBF333334, -0.7f}, {0xBF99999B, -1.2f},  // the gallery's gun, up and down, sideways
+};
+constexpr Constant kWreckingBall[] = {
+    {kStart, 18, kWindowMarkBits}, {kCraneSideways, 6, kFactors[0].mark}, {kCraneUpDown, 6, kFactors[1].mark}};
+constexpr Constant kGallery[] = {{kGalleryUpDown, 6, kFactors[2].mark}, {kGallerySideways, 6, kFactors[3].mark}};
+
+std::atomic<bool> g_wrecking_ball_in_time{false};
+
+struct Game {
+  std::span<const Constant> constants;
+  std::atomic<bool>* in_time;  // set once its scripts have the marks, or null
+  const char* what;
+};
+const Game kGames[] = {
+    {kWreckingBall, &g_wrecking_ball_in_time, "the wrecking ball's hits and its crane"},
+    {kGallery, nullptr, "the duck gallery's aim"},
+};
+
+// The only place of `what` in the code, or null (none, or more than one).
+uint8_t* Only(uint8_t* begin, uint8_t* end, std::span<const uint8_t> what) {
+  uint8_t* at = std::search(begin, end, what.begin(), what.end());
+  if (at == end || std::search(at + 1, end, what.begin(), what.end()) != end) return nullptr;
+  return at;
+}
+
+void StoreBig(uint8_t* to, uint32_t bits) {
+  for (int i = 0; i < 4; ++i) to[i] = uint8_t(bits >> (24 - 8 * i));
+}
+
+// This frame's time in seconds; the console's before the game has its clock.
+float FrameSeconds() {
+  auto* memory = rex::system::kernel_state()->memory();
+  const auto clock = ReadGuest32(memory, kClockPointer);
+  const auto bits = clock && *clock ? ReadGuest32(memory, *clock + kGameFrameTime) : std::nullopt;
+  if (!bits) return 1.0f / 30.0f;
+  float seconds;
+  std::memcpy(&seconds, &*bits, 4);
+  return seconds >= 0.0f && seconds <= 1.0f ? seconds : 1.0f / 30.0f;
+}
+
+}  // namespace
+
+// Whether the open level's scripts measure the ball in time (frame_rate_hook.cpp needs no hold for it then).
+bool WreckingBallInTime() { return g_wrecking_ball_in_time.load(std::memory_order_relaxed); }
+
+}  // namespace imaginatorsrecomp
+
+// In the script library loader (sub_82578728) once the library is read and before its methods are made. r17 = the
+// library's code block: +0xC the code's length, +0x10 where it starts.
+void LevelScriptTimeHook(PPCRegister& r17) {
+  using namespace imaginatorsrecomp;
+  auto* memory = rex::system::kernel_state()->memory();
+  const uint32_t block = r17.u32;
+  const auto length = ReadGuest32(memory, block + 0xC), start = ReadGuest32(memory, block + 0x10);
+  if (!length || !start || *length > 0x1000000 || *start > 0x1000000 ||
+      !GuestReadable(memory, block + *start, *length)) {
+    return;
+  }
+  uint8_t* code = memory->TranslateVirtual<uint8_t*>(block + *start);
+  uint8_t* end = code + *length;
+  for (const Game& game : kGames) {
+    uint8_t* found[std::size(kFactors)] = {};
+    size_t count = 0;
+    for (size_t i = 0; i < game.constants.size(); ++i) {
+      found[i] = Only(code, end, game.constants[i].code);
+      count += found[i] != nullptr;
+    }
+    if (!count) continue;
+    if (count != game.constants.size()) {
+      REXLOG_WARN("Level scripts: {} look different on this disc and stay as they are", game.what);
+      continue;
+    }
+    for (size_t i = 0; i < count; ++i) StoreBig(found[i] + game.constants[i].at, game.constants[i].mark);
+    if (game.in_time) game.in_time->store(true, std::memory_order_relaxed);
+    REXLOG_INFO("Level scripts: {} go by time, not by frames", game.what);
+  }
+}
+
+// In the updaters' update (sub_82DFCDC8), before it asks whether the callback is due: f0 = the interval, f13 = the time
+// since the last callback. True: not yet.
+bool WreckingBallWindowHook(PPCRegister& f0, PPCRegister& f13) {
+  return f0.f64 == double(imaginatorsrecomp::kWindowMark) && f13.f64 < double(imaginatorsrecomp::kWindowSeconds);
+}
+
+// In the script interpreter (sub_82592EA0), at the store of a float constant: r5 = its bits. Every script passes here,
+// so only four compares for all the others.
+void ScriptFactorHook(PPCRegister& r5) {
+  using namespace imaginatorsrecomp;
+  const uint32_t bits = r5.u32;
+  for (const Factor& factor : kFactors) {
+    if (bits != factor.mark) continue;
+    const float now = factor.value * 30.0f * FrameSeconds();
+    uint32_t scaled;
+    std::memcpy(&scaled, &now, 4);
+    r5.u64 = scaled;
+    return;
+  }
+}

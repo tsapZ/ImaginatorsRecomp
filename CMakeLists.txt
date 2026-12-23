@@ -84,7 +84,7 @@ set(IMAGINATORSRECOMP_SOURCES
     src/hooks/toy_year_damage_hook.cpp
     src/hooks/ultrawide_hook.cpp
     src/hooks/where_hook.cpp
-    src/hooks/wrecking_ball_hook.cpp
+    src/hooks/level_script_time_hook.cpp
     src/hooks/player_place_hook.cpp
     src/localization.cpp
     src/settings_pages.cpp

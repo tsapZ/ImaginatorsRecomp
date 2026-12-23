@@ -94,31 +94,33 @@ address = 0x82BA84D0
 name = "UltrawideFovHook"
 registers = ["f1", "f2", "f3"]
 
-# Sky Fortress' wrecking ball at any frame rate (src/hooks/wrecking_ball_hook.cpp; Core of Light #192, #274): the level's
-# scripts measure the ball's speed as its way per frame and move the crane by a fixed step per frame. Found 2026-12-23
-# by reading the scripts (Level_503_WreckingBallDetector, Level_503_CraneGame_Controller) and the functions they call.
+# Level scripts that count per frame, at any frame rate (src/hooks/level_script_time_hook.cpp; Core of Light #192, #274):
+# Sky Fortress' scripts measure the wrecking ball's speed as its way per frame and move the crane by a fixed step per
+# frame, Golden Arcade's turn the duck gallery's gun by a fixed step per frame. Found 2026-12-23 by reading the scripts
+# (Level_503_WreckingBallDetector, Level_503_CraneGame_Controller, common_Shooting_Gallery) and the functions they call.
 # 0x82578A08 is in the script library loader sub_82578728, after the library is read and before its methods are made;
-# r17 is its code block. The hook changes three constants, only where the detector's and the crane's whole
-# instructions stand; every other library stays as it is.
+# r17 is its code block. The hook changes three constants of the first and two of the second, only where the whole
+# instructions around each stand exactly once; every other library stays as it is.
 [[midasm_hook]]
 address = 0x82578A08
-name = "WreckingBallScriptHook"
+name = "LevelScriptTimeHook"
 registers = ["r17"]
 
 # 0x82DFCDF8 is in the updaters' update sub_82DFCDC8, the first compare of the interval (f0) after the time since the
-# last call (f13) was stored; f1 is the frame's time. 0x82DFCE58 is the function's end. True only for the interval -30,
-# which only the hook above gives, and only until 1/30 s has gone by.
+# last call (f13) was stored. 0x82DFCE58 is the function's end. True only for the interval -30, which only the hook above
+# gives (to the wrecking ball's detector), and only until 1/30 s has gone by.
 [[midasm_hook]]
 address = 0x82DFCDF8
 name = "WreckingBallWindowHook"
-registers = ["f0", "f13", "f1"]
+registers = ["f0", "f13"]
 jump_address_on_true = 0x82DFCE58
 
-# 0x82595978 stores the bits of a float constant (r5) in the script interpreter sub_82592EA0. Only the crane's two
-# marked factors are changed; two compares for every other constant.
+# 0x82595978 stores the bits of a float constant (r5) in the script interpreter sub_82592EA0. Only the crane's and the
+# gallery's two marked factors each are changed, to the factor * 30 * the frame's time (CClock at [0x837E4980], its
+# _gameFrameTime at +0x20, set once at the start of every update by sub_828EF040); four compares for every other constant.
 [[midasm_hook]]
 address = 0x82595978
-name = "CraneSteeringHook"
+name = "ScriptFactorHook"
 registers = ["r5"]
 
 # 0x8287A750 queues a D3D swap (the D3D library's code, found by Swap Force's instructions, 38 of
