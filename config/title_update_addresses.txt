@@ -184,3 +184,13 @@
 82BA8430 82BA9A40  LOOSE, looked at: only constants' addresses differ
 82E31BD0 82E336E8  LOOSE, looked at: only constants' addresses differ
 82EF12D0 82EF12D0  KEEP (SuperChargers' function, in a comment)
+82578728 82578558  LOOSE, looked at: the same instructions at every hook
+82578A08 82578838  LOOSE, in 82578728
+82592EA0 82592C10  LOOSE, looked at: the same instructions at every hook
+82595978 825956E8  LOOSE, in 82592EA0
+828EE478 828EE4C8  OK (in a comment)
+829032A0 829032E8  LOOSE (in a comment)
+82903698 829036E0  OK (in a comment)
+82DFCDC8 82DFE910  LOOSE, looked at: the same instructions at every hook
+82DFCDF8 82DFE940  LOOSE, in 82DFCDC8
+82DFCE58 82DFE9A0  LOOSE, in 82DFCDC8
