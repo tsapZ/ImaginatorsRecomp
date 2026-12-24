@@ -26,8 +26,7 @@
 //     measures is the console's again, and so are 5 and 25.
 // The frame's time is the game's own: CClock's _gameFrameTime, set at the start of every update (sub_828EF040), in every
 // level. The bytes are looked for whole, all of a game's or none; a library without them (another level's, another
-// disc's) stays as it is, and the 30 FPS hold (frame_rate_hook.cpp) stays for the wrecking ball then. The gallery keeps
-// its hold in any case for now: its two upper targets are not explained by the aim.
+// disc's) stays as it is, and the 30 FPS hold (frame_rate_hook.cpp) stays for that place then.
 
 #include <algorithm>
 #include <atomic>
@@ -117,6 +116,7 @@ float StepOf(uint32_t mark) {
 }
 
 std::atomic<bool> g_wrecking_ball_in_time{false};
+std::atomic<bool> g_gallery_in_time{false};
 // Whether this frame is one of the 30 a second the console would have had. The game's update thread only.
 bool g_console_frame = true;
 float g_console_frames_due = 0;
@@ -128,7 +128,7 @@ struct Game {  // at most 8 constants
 };
 const Game kGames[] = {
     {kWreckingBall, &g_wrecking_ball_in_time, "the wrecking ball's hits and its crane"},
-    {kGallery, nullptr, "the duck gallery's aim"},
+    {kGallery, &g_gallery_in_time, "the duck gallery's aim"},
     {kEA01, nullptr, "the Tech realm's bridge and buckets"},
     {kEA02, nullptr, "the Fire realm's geysers and stairs"},
     {kEA04, nullptr, "the Life realm's lift and shield"},
@@ -172,6 +172,8 @@ float FrameSeconds() {
 
 // Whether the open level's scripts measure the ball in time (frame_rate_hook.cpp needs no hold for it then).
 bool WreckingBallInTime() { return g_wrecking_ball_in_time.load(std::memory_order_relaxed); }
+// Whether the duck gallery's gun turns by time. Its shots' reach is duck_gallery_hook.cpp's part.
+bool DuckGalleryAimInTime() { return g_gallery_in_time.load(std::memory_order_relaxed); }
 
 }  // namespace imaginatorsrecomp
 

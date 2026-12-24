@@ -146,6 +146,19 @@ address = 0x82595978
 name = "ScriptFactorHook"
 registers = ["r5"]
 
+# 0x8360ADE8 is the start of sub_8360ADE0 (its registers are saved, nothing else is done yet), Havok's function for how
+# far a body can get in one physics step: r3 = the body, r4 = its motion (+0x40 its velocity), r6 = the step (+0x20 its
+# seconds). Found 2026-12-24 from a trigger's event back: sub_834A30A0 reports the trigger as entered when the pair gets a
+# manifold, sub_83619FE8 makes it when the gap is below both bodies' look-ahead distance (body +0x3C, the engine's own
+# setting) + the way of this one step, and this function puts that distance into the body's reach at the end of a step.
+# src/hooks/duck_gallery_hook.cpp raises it there for the duck gallery's shots above 30 FPS (Core of Light #192). Safe:
+# only in Level_500, only for a body faster than 2400 units a second inside the gallery's box, and never lower than it
+# was; the function's own registers and results stay as they are for all others.
+[[midasm_hook]]
+address = 0x8360ADE8
+name = "DuckGalleryReachHook"
+registers = ["r3", "r4", "r6"]
+
 # 0x8287A750 queues a D3D swap (the D3D library's code, found by Swap Force's instructions, 38 of
 # its first 40 the same); r3 is the swap word, bits 8-11 the presentation interval (2 = 30 FPS
 # here: 30.0 FPS with frame_rate_limit 60, 72.0 with 144). src/hooks/frame_rate_hook.cpp can

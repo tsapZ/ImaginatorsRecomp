@@ -27,6 +27,7 @@
 #include <rex/ppc/context.h>
 
 #include "dev/where.h"
+#include "hooks/duck_gallery_hook.h"
 
 REXCVAR_DEFINE_INT32(present_interval, 0, "Graphics",
                      "Override the game's presentation interval (vblanks per frame): 0 = game "
@@ -64,12 +65,14 @@ struct Section {
 // --name room_2): Shooting_Gallery_1 6362 -8365, SlingShot_Auto_Trigger_1 6385 -8459 (where the player shoots from),
 // Shooting_FRAME 7022 -9226, the ducks' rows and the Bounce / Chompie targets between x 6080 and 6960, y -9310 and
 // -8290; the box takes them with a margin and leaves out the room's other parts (the bullseye door at x 7849, the
-// winners' circle at 8426, the NPC who starts the game at y -7891). The gun turns by time since 2026-12-23
-// (level_script_time_hook.cpp), but that doesn't explain the two targets: the hold stays until a run at 60 FPS hits them.
+// winners' circle at 8426, the NPC who starts the game at y -7891). Since 2026-12-24 only when the gun can't be put on
+// time (level_script_time_hook.cpp: another disc) or duck_gallery_reach is off: the shots' reach shrank with the length
+// of a frame, and duck_gallery_hook.cpp gives them back what is missing.
 constexpr Section kSections[] = {
     {"Level_503", 5500.f, 11200.f, -65200.f, -58600.f, "Sky Fortress wrecking ball"},
     {"Level_500", 5700.f, 7700.f, -9700.f, -7950.f, "Golden Arcade duck game"},
 };
+constexpr int kDuckGallery = 1;
 
 using Clock = std::chrono::steady_clock;
 // The hold follows each player's last report, not a timer: it stands while any player's last report was in a section.
@@ -133,7 +136,7 @@ uint32_t ThirtyFpsInterval() {
 // The section the hold is for now (a player's last report was in it, not too long ago, and its level is open), or -1.
 int HeldSection() {
   const int level = OpenSectionLevel();
-  if (level < 0 || (level == 0 && WreckingBallInTime())) return -1;
+  if (level < 0 || (level == 0 && WreckingBallInTime()) || (level == kDuckGallery && DuckGalleryInTime())) return -1;
   const int64_t now = NowMs();
   for (const PlayerState& p : g_players) {
     if (!p.key.load(std::memory_order_relaxed)) continue;
@@ -191,6 +194,7 @@ void SwapIntervalHook(PPCRegister& r3) {
     REXLOG_INFO("Swap: game presentation interval {} (swap word {:08X})", (r3.u32 >> 8) & 0xF, r3.u32);
   }
   using namespace imaginatorsrecomp;
+  DuckGalleryLevel(OpenSectionLevel() == kDuckGallery);
   static std::atomic<bool> held{false};
   if (const int section = REXCVAR_GET(frame_rate_hold) ? HeldSection() : -1; section >= 0) {
     const uint32_t interval = ThirtyFpsInterval();
