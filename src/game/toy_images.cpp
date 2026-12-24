@@ -50,10 +50,10 @@
 //     stored upside down like the others), and the name the game's German text for the class
 //     (CYOSClassDataList's text: Ritter, Ninja, Panzerbrecher, ...).
 //   - A creation crystal's battle class: chosen when its Imaginator is made and kept on the figure
-//     (skylanders-portal FigureStats::creation_class, the game's own number), so it comes from
+//     (skylanders-portal FigureStats::battle_class, the game's own number), so it comes from
 //     the owner's file of the crystal (SetFigureStatsTraitProvider), with the same symbol and name
-//     as a sensei of that class. The numbers were matched to the classes 2026-10-22 on 54 premade
-//     crystals named by their class (kCrystalClasses).
+//     as a sensei of that class. The numbers are the class table's own (CCYOSClassData +0x10, read
+//     2026-12-24; kCrystalClasses). Until then a part of the secret technique was taken for them.
 //   - A vehicle's terrain: CVehicleToyData +0x34, 1 land, 2 sky, 3 sea (this game's
 //     TemplateLandVehicle / TemplateAirVehicle / TemplateSeaVehicle have 1 / 2 / 3, four bytes
 //     later than in SuperChargers; read 2026-10-21 from all 36 vehicles). The symbols are the
@@ -209,11 +209,11 @@ constexpr BattleClass kClasses[] = {
     {"Club", "Smasher", "Schmetterer", "Smasher"},
 };
 
-// A creation crystal's class number as the figure keeps it -> its kClasses entry (0 Knight,
-// 1 Swashbuckler, 2 Brawler, 3 Sentinel, 5 Quickshot, 6 Bowslinger, 7 Bazooker, 8 Sorcerer,
-// 10 Smasher, 11 Ninja; 4 and 9 weren't among the crystals).
-constexpr std::pair<uint8_t, size_t> kCrystalClasses[] = {{0, 0}, {1, 7}, {2, 5}, {3, 6}, {5, 3},
-                                                          {6, 8}, {7, 2}, {8, 4}, {10, 9}, {11, 1}};
+// A creation crystal's class number as the figure keeps it -> its kClasses entry (1 Knight,
+// 2 Bowslinger, 3 Quickshot, 4 Ninja, 5 Brawler, 6 Smasher, 7 Sorcerer, 8 Swashbuckler,
+// 9 Sentinel, 10 Bazooker; 11 is Kaos, who no crystal can be).
+constexpr std::pair<uint8_t, size_t> kCrystalClasses[] = {{1, 0}, {2, 8}, {3, 3}, {4, 1}, {5, 5},
+                                                          {6, 9}, {7, 4}, {8, 7}, {9, 6}, {10, 2}};
 
 constexpr uint16_t kSeries2 = 0x800;
 constexpr uint16_t kAlternateDeco = 0x400;
@@ -757,9 +757,9 @@ std::optional<skylanders::FigureTrait> Trait(uint16_t id) {
 std::optional<skylanders::FigureTrait> CrystalTrait(uint16_t id, uint16_t variant,
                                                    const skylanders::portal::FigureStats& stats) {
   const skylanders::portal::SkylanderInfo* sky = skylanders::portal::FindSkylander(id, variant);
-  if (!sky || sky->category != "Creation Crystals" || !stats.creation_class) return std::nullopt;
+  if (!sky || sky->category != "Creation Crystals" || !stats.battle_class) return std::nullopt;
   for (const auto& [number, index] : kCrystalClasses) {
-    if (number != *stats.creation_class) continue;
+    if (number != *stats.battle_class) continue;
     const BattleClass& c = kClasses[index];
     const bool german = skylanders::menu_draw::GermanText();
     return skylanders::FigureTrait{"class:" + std::string(c.picture), german ? c.german : c.english};
