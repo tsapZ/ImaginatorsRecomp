@@ -151,13 +151,26 @@ registers = ["r5"]
 # seconds). Found 2026-12-24 from a trigger's event back: sub_834A30A0 reports the trigger as entered when the pair gets a
 # manifold, sub_83619FE8 makes it when the gap is below both bodies' look-ahead distance (body +0x3C, the engine's own
 # setting) + the way of this one step, and this function puts that distance into the body's reach at the end of a step.
-# src/hooks/duck_gallery_hook.cpp raises it there for the duck gallery's shots above 30 FPS (Core of Light #192). Safe:
+# src/hooks/duck_gallery_hook.cpp raises it there for the duck gallery's shots above 30 FPS (Core of Light #192), so that
+# their pairs are looked at early enough; the hook below decides. Safe:
 # only in Level_500, only for a body at a shot's speed (2400 to 3600 units a second) inside the gallery's box, and never
 # lower than it was; the function's own registers and results stay as they are for all others.
 [[midasm_hook]]
 address = 0x8360ADE8
 name = "DuckGalleryReachHook"
 registers = ["r3", "r4", "r6"]
+
+# 0x8361C0C4 is in that pair test, sub_83619FE8, just after the two bodies' look-ahead distances (body +0x3C) were added
+# up in f12 and before the sum is stored and compared with the gap: r10 and r24 = the bodies' records (+0 the body, +8 its
+# motion), r3 = what all pairs share (+0xC the step), v121 = the direction between the nearest points. Found 2026-12-24 by
+# reading the function back from where it adds the way of one step (0x8361C23C). The hook (DuckGalleryPairHook in
+# src/hooks/duck_gallery_hook.cpp) takes the raised look-ahead out of the sum again and adds the part of a 30 FPS step this
+# one is short of, along that direction. Safe: only f12, only for a pair with a shot the hook above raised, so only in
+# Level_500's gallery above 30 FPS; the branch before it leaves the block to pairs with a trigger.
+[[midasm_hook]]
+address = 0x8361C0C4
+name = "DuckGalleryPairHook"
+registers = ["r3", "r10", "r24", "f12", "v121"]
 
 # 0x8287A750 queues a D3D swap (the D3D library's code, found by Swap Force's instructions, 38 of
 # its first 40 the same); r3 is the swap word, bits 8-11 the presentation interval (2 = 30 FPS

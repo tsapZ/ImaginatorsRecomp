@@ -8,10 +8,14 @@
 // half a step beside the rim: 50 units at 30 FPS, 25 at 60, 12 at 120. Every target was that much smaller at more frames
 // than the game was made for, and the two upper ones are only open for half a second.
 //
-// So above 30 FPS the gallery's shots get what is missing as look-ahead distance, the engine's own value for it: it
-// counts for the discs, the boards and the search for pairs alike. Over all the places a step can start at, a shot
-// reaches pi / 8 of a step beside the rim; the look-ahead is that for the part of a 30 FPS step this one is short of (20
-// units at 60 FPS, 29 at 120). At 30 FPS it is 0 and nothing changes.
+// So above 30 FPS the test counts the way a shot goes in a 30 FPS step (DuckGalleryPairHook): the gap may be as large
+// as at 30, in every direction. Along the shot's way that matters as much as beside it: a target just behind a board is
+// touched from the board's front, up to 100 units off, and in a test (2026-12-24) such a one was never hit at 60 FPS
+// while only the reach beside the rim was made up for. For the pair to be tested that early at all the shot also gets
+// the missing way as look-ahead distance, the engine's own value for it (DuckGalleryReachHook); the pair test takes it
+// out again, or a shot would reach backwards and to the side as well. At 30 FPS both are 0 and nothing changes. More steps
+// also mean more chances: worked out over all places a step can start at, a shot reaches 58 units beside the rim, on the
+// console 50 (without this 29 at 60 FPS, 19 at 120). So never harder than there, and a little easier.
 //
 // Only the shots may get it, and they are known by their speed alone. A player set down somewhere else has gone the whole
 // way in one step: in the first run (2026-12-24) that was a million units a second, so a look-ahead of 10180 units, for
@@ -52,6 +56,8 @@ constexpr float kX0 = 5700.0f * kUnit, kX1 = 7700.0f * kUnit, kY0 = -9700.0f * k
 
 // In the body, its motion and the step.
 constexpr uint32_t kBodyPlace = 0x30, kBodyLookAhead = 0x3C, kMotionVelocity = 0x40, kStepSeconds = 0x20;
+// In the pair test's record of a body: the body and its motion. In what all pairs share: the step.
+constexpr uint32_t kPairBody = 0x0, kPairMotion = 0x8, kSharedStep = 0xC;
 
 std::atomic<bool> g_open{false};
 
@@ -79,6 +85,24 @@ void StoreFloat(uint8_t* at, float value) {
   std::memcpy(&bits, &value, 4);
   bits = rex::byte_swap(bits);
   std::memcpy(at, &bits, 4);
+}
+
+uint32_t LoadAddress(const uint8_t* at) {
+  uint32_t bits;
+  std::memcpy(&bits, at, 4);
+  return rex::byte_swap(bits);
+}
+
+// Whether the body has the longer look-ahead now, and how much of it is not its own.
+bool RaisedBy(uint32_t body, float has, float* by) {
+  for (Raised& entry : g_raised) {
+    if (entry.body.load(std::memory_order_relaxed) != body) continue;
+    std::lock_guard lock(g_raised_mutex);
+    if (entry.body.load(std::memory_order_relaxed) != body || has != entry.given) return false;
+    *by = entry.given - entry.own;
+    return true;
+  }
+  return false;
 }
 
 }  // namespace
@@ -118,7 +142,7 @@ void DuckGalleryReachHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r6) {
   uint8_t* body = memory->TranslateVirtual<uint8_t*>(r3.u32);
   const float at_x = LoadFloat(body + kBodyPlace), at_y = LoadFloat(body + kBodyPlace + 4);
   if (!(at_x > kX0 && at_x < kX1 && at_y > kY0 && at_y < kY1)) return;
-  const float ahead = std::sqrt(square) * (kConsoleStep - seconds) * 0.3927f;  // pi / 8
+  const float ahead = std::sqrt(square) * (kConsoleStep - seconds);
   // Never less than the body has.
   const float has = LoadFloat(body + kBodyLookAhead);
   if (!(has < ahead)) return;
@@ -138,6 +162,33 @@ void DuckGalleryReachHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r6) {
   }
   static std::atomic<bool> logged{false};
   if (!logged.exchange(true, std::memory_order_relaxed)) {
-    REXLOG_INFO("Duck gallery: the shots reach {:.0f} units further around, as far as at 30 FPS", ahead / kUnit);
+    REXLOG_INFO("Duck gallery: the shots reach {:.0f} units further on their way, as far as at 30 FPS", ahead / kUnit);
   }
+}
+
+// In the test of two shapes (sub_83619FE8), where both bodies' look-ahead distances were added up (f12) and before the
+// gap is compared with them: r10 and r24 = the two bodies' records, r3 = what all pairs share, v121 = the direction from
+// the second body to the first at their nearest points. The function adds the way of this one step along it itself, so
+// the rest of a 30 FPS step is missing. It comes only for a trigger's pairs, and in every other level it is one look at a
+// flag.
+void DuckGalleryPairHook(PPCRegister& r3, PPCRegister& r10, PPCRegister& r24, PPCRegister& f12, PPCVRegister& v121) {
+  using namespace imaginatorsrecomp;
+  if (!g_open.load(std::memory_order_relaxed)) return;
+  auto* memory = rex::system::kernel_state()->memory();
+  const auto at = [memory](uint32_t address) { return memory->TranslateVirtual<const uint8_t*>(address); };
+  const uint8_t *one = at(r10.u32), *two = at(r24.u32);
+  const uint32_t body_one = LoadAddress(one + kPairBody), body_two = LoadAddress(two + kPairBody);
+  float raised = 0.0f;
+  if (!RaisedBy(body_one, LoadFloat(at(body_one + kBodyLookAhead)), &raised) &&
+      !RaisedBy(body_two, LoadFloat(at(body_two + kBodyLookAhead)), &raised)) {
+    return;
+  }
+  const float missing = kConsoleStep - LoadFloat(at(LoadAddress(at(r3.u32 + kSharedStep)) + kStepSeconds));
+  const uint8_t* speed_one = at(LoadAddress(one + kPairMotion) + kMotionVelocity);
+  const uint8_t* speed_two = at(LoadAddress(two + kPairMotion) + kMotionVelocity);
+  float closing = 0.0f;
+  for (int i = 0; i < 3; ++i) {  // a vector register holds x last
+    closing += (LoadFloat(speed_two + 4 * i) - LoadFloat(speed_one + 4 * i)) * v121.f32[3 - i];
+  }
+  f12.f64 = double(float(f12.f64) - raised + (closing > 0.0f && missing > 0.0f ? closing * missing : 0.0f));
 }
