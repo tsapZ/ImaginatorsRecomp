@@ -66,31 +66,25 @@ the figures on the emulated portal, A marks one to take off, Continue takes them
 
 `portal_rex/settings_menu.cpp` draws the menu; `src/settings_pages.cpp` describes its pages:
 
-- **Graphics:** preset (As on the console: 1x without sharpening, 30 FPS, #72; Performance: scale 1 + FSR, no native 3D picture; Quality: scale 2 + Automatic sharpening + native
-  3D picture; Best: scale 3, the same),
-  internal resolution (`resolution_scale`), the native 3D picture (`scene_size`, on),
-  sharpening (`present_effect`, Automatic: CAS, FSR 1 when enlarging) and its strength (`present_cas_additional_sharpness`), smooth
-  gradients (`present_dither`, on), texture filtering (`anisotropic_override`), HD textures on or off (`hd_textures`, with a pack installed), the game's own
-  edge smoothing kept sharp (`fxaa_follow_resolution_scale`), extra edge smoothing
-  (`swap_post_effect`), glow (`bloom_strength`), motion blur (`motion_blur_strength`),
+- **Graphics:** preset (As on the console: 1x without sharpening, 30 FPS, #72; Performance: scale 1 + FSR, base resolution Original; Quality: scale 2 + Automatic sharpening + base resolution Full; Best: scale 3, the same),
+  resolution (`resolution_scale`), the base resolution (`scene_size`, Full),
+  sharpening (`present_effect`, Automatic: CAS, FSR 1 when enlarging) and its strength (`present_cas_additional_sharpness`), smooth sky and fog (`present_dither`, on), distance sharpness (`anisotropic_override`), HD textures on or off (`hd_textures`, with a pack installed), crisp edges (`fxaa_follow_resolution_scale`), extra smooth edges (`swap_post_effect`), glow (`bloom_strength`), motion blur (`motion_blur_strength`),
   fullscreen, the screen it opens on (`monitor`), window size.
 - **Frame rate:** 60 FPS and more (`present_interval`), frame rate limit (`frame_rate_limit`),
-  VSync, render path, graphics card, graphics interface (D3D12 or Vulkan).
-- **Game:** language (automatic, English, German, French, Spanish, Italian), skip the logo
-  movies, skip the opening movie, the figure intro ("Short": `figure_intro_seconds`),
-  Nightmare from the start (`nightmare_from_start`; SwapForceRecomp #74: the hardest
+  VSync, graphics accuracy, graphics card, DirectX or Vulkan (`gpu_backend`).
+- **Game:** language (automatic, English, German, French, Spanish, Italian), skip logos, skip intro movie, the figure intro ("Short": `figure_intro_seconds`),
+  unlock Nightmare mode (`nightmare_from_start`; SwapForceRecomp #74: the hardest
   difficulty without beating Kaos first, the save itself unchanged), achievements, quit and
   restart the game.
-- **Portal:** virtual / both / USB / none (`portal_mode`), the portal menu opening by itself, only my
-  figures, the player menu (no later games' figures: there is no later game).
+- **Portal:** virtual / both / USB / none (`portal_mode`), open menu automatically, show show only my figures, the player menu (no figures from later games: there is no later game).
 - **Controls:** the menu buttons, each with a few choices that don't clash, keyboard and mouse,
   which player the keyboard is; the info panel shows the buttons on the game's own controller
   picture.
-- **Extras:** Nightmare from the start (`nightmare_from_start`, off; the save isn't changed);
+- **Extras:** unlock Nightmare mode (`nightmare_from_start`, off; the save isn't changed);
   older Skylanders at full strength (`older_skylanders_full_strength`, off; Core of Light #201: the
   game's 0.65 damage dealt and 1.5 damage taken for toys from the earlier games become the
   Imaginators toys' 1.0; no cheat);
-  no health loss (`cheat_no_health_loss`, off; a cheat: achievements don't
+  invincible (`cheat_no_health_loss`, off; a cheat: achievements don't
   unlock while it's on; the game's own god mode, only the players' Skylanders are spared);
   gong for everyone (`cheat_gong_for_everyone`, off; a cheat: any Skylander can ring the battle
   gong, not only Senseis, #20).
