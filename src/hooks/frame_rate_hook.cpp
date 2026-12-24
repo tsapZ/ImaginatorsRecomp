@@ -31,10 +31,15 @@
 REXCVAR_DEFINE_INT32(present_interval, 0, "Graphics",
                      "Override the game's presentation interval (vblanks per frame): 0 = game "
                      "default (2, 30 FPS), 1 = 60 FPS and more (up to frame_rate_limit).");
+// Off only to look for what in those parts depends on the frame rate (Core of Light #192, #274).
+REXCVAR_DEFINE_BOOL(frame_rate_hold, true, "Graphics",
+                    "Hold 30 FPS in the few places whose physics only work at the console's frame rate");
 REXCVAR_DECLARE(int32_t, frame_rate_limit);
 REXCVAR_DECLARE(double, guest_vblank_rate);
 
 namespace imaginatorsrecomp {
+bool WreckingBallInTime();  // level_script_time_hook.cpp
+
 namespace {
 
 // Parts of a level whose scripted physics only work at the console's 30 FPS: while a player is in one, the swaps
@@ -51,6 +56,7 @@ struct Section {
 // level map Level_503_WreckingBall.igz (debug\kit\igz_gem_spots.py --name wreck): WreckingBallDetector 8668 -62397,
 // WreckingBall_CrateKillVolume 7301 -64093, WreckingBall_PlatformTarget1 7388 -64185, WreckingBall_BoatHouseVolume
 // 6480 -59595, WreckingBall_ExitVolume 7347 -62638; the box takes them with about 1000 units around.
+// Since 2026-12-23 only when the level's scripts can't be put on time (level_script_time_hook.cpp: another disc).
 // To the crane itself since 2026-12-21 (Core of Light #274): WB_Minigame_CraneHead 9915 -62381 stood outside the
 // first box (it ended at 9700), so a player steering from the crane may have counted as outside, which ends the hold.
 // Golden Arcade (Level_500), the duck shooting gallery in Room 2 (Core of Light #192, the same player): above 30 FPS
@@ -58,7 +64,8 @@ struct Section {
 // --name room_2): Shooting_Gallery_1 6362 -8365, SlingShot_Auto_Trigger_1 6385 -8459 (where the player shoots from),
 // Shooting_FRAME 7022 -9226, the ducks' rows and the Bounce / Chompie targets between x 6080 and 6960, y -9310 and
 // -8290; the box takes them with a margin and leaves out the room's other parts (the bullseye door at x 7849, the
-// winners' circle at 8426, the NPC who starts the game at y -7891).
+// winners' circle at 8426, the NPC who starts the game at y -7891). The gun turns by time since 2026-12-23
+// (level_script_time_hook.cpp), but that doesn't explain the two targets: the hold stays until a run at 60 FPS hits them.
 constexpr Section kSections[] = {
     {"Level_503", 5500.f, 11200.f, -65200.f, -58600.f, "Sky Fortress wrecking ball"},
     {"Level_500", 5700.f, 7700.f, -9700.f, -7950.f, "Golden Arcade duck game"},
@@ -126,7 +133,7 @@ uint32_t ThirtyFpsInterval() {
 // The section the hold is for now (a player's last report was in it, not too long ago, and its level is open), or -1.
 int HeldSection() {
   const int level = OpenSectionLevel();
-  if (level < 0) return -1;
+  if (level < 0 || (level == 0 && WreckingBallInTime())) return -1;
   const int64_t now = NowMs();
   for (const PlayerState& p : g_players) {
     if (!p.key.load(std::memory_order_relaxed)) continue;
@@ -185,7 +192,7 @@ void SwapIntervalHook(PPCRegister& r3) {
   }
   using namespace imaginatorsrecomp;
   static std::atomic<bool> held{false};
-  if (const int section = HeldSection(); section >= 0) {
+  if (const int section = REXCVAR_GET(frame_rate_hold) ? HeldSection() : -1; section >= 0) {
     const uint32_t interval = ThirtyFpsInterval();
     if (!held.exchange(true)) {
       REXLOG_INFO("Frame rate: 30 FPS for the {} (interval {}); the game's physics there need it",
