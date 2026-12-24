@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 
 #include <rex/ppc/context.h>
 
@@ -16,6 +17,10 @@ void InstallWhere(const std::filesystem::path& user_data_root);
 
 // A player's position this frame for the parts of levels that need the console's 30 FPS (frame_rate_hook.cpp).
 void NoteFrameRateSection(uint32_t player, float x, float y);
+
+// This game's Skylander of the Soul Gem at `place` of the game's own list of Soul Gems
+// (153 to 193), "" for any other place.
+std::string SoulGemAt(size_t place);
 
 }  // namespace imaginatorsrecomp
 

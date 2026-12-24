@@ -30,6 +30,7 @@
 #include <rex/system/kernel_state.h>
 
 #include "dev/where.h"
+#include "hooks/gem_mark_hook.h"
 #include "portal_rex/player_places.h"
 #include "portal/run_logic.h"
 #include "portal/vv_save.h"
@@ -171,6 +172,11 @@ std::optional<std::vector<std::string>> GemsInSave(const std::filesystem::path&,
 
 namespace imaginatorsrecomp {
 
+// The game's list of Soul Gems has this game's 41 at 153 (see kGemMovies).
+std::string SoulGemAt(size_t place) {
+  return place >= 153 && place - 153 < kGemMovies.size() ? GemName(place - 153) : std::string();
+}
+
 void InstallWhere(const std::filesystem::path& user_data_root) {
   skylanders::dev::WatchLevelArchives(&LevelOfArchive);
   skylanders::WatchSoulGems(&SoulGemOf);
@@ -211,6 +217,8 @@ uint32_t PlayerOf(uint8_t* base, uint32_t entity) {
 extern "C" void __imp__sub_82EEB308(PPCContext& __restrict ctx, uint8_t* base);
 
 REX_HOOK_RAW(sub_82EEB308) {
+  // Random Soul Gems (run_gem_random): the question mark in the gems (gem_mark_hook.cpp).
+  imaginatorsrecomp::GemMarkFrame(base);
   const uint32_t component = ctx.r3.u32;
   const uint32_t entity = GuestPointer(component) ? Load32(base, component + 12) : 0;
   if (GuestPointer(entity)) {

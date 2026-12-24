@@ -25,6 +25,7 @@
 
 #include "dev/input_script.h"
 #include "dev/write_watch.h"
+#include "hooks/gem_mark_hook.h"
 #include "hooks/ultrawide_hook.h"
 #include "hooks/where_hook.h"
 #include "game/figure_check.h"
@@ -241,6 +242,8 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     skylanders::dev::InstallCrashReport(runtime()->memory());
     // And where the player was (the level and position), in the log and with a problem note.
     imaginatorsrecomp::InstallWhere(user_data_root());
+    // The question mark for the Soul Gems while they bring random Skylanders, read when that is switched on.
+    imaginatorsrecomp::InstallGemMark(game_data_root_);
     // Pictures for the portal menu from the game's own files: the collection icons of every
     // toy, each figure's own variant where the game has one.
     imaginatorsrecomp::InstallToyImages(game_data_root_);
