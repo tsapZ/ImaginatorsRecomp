@@ -32,6 +32,7 @@
 #include "dev/where.h"
 #include "portal_rex/player_places.h"
 #include "portal/run_logic.h"
+#include "portal/slot_saves.h"
 #include "portal/vv_save.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/run_rules.h"
@@ -87,26 +88,9 @@ const std::vector<std::string> kAlsoLevels = {"finalbossbattle"};
 
 std::filesystem::path g_user_data;  // set before the game runs
 
-// The slot saves: <user data>\<profile>\41560930\00000001\<slot>\<slot>.xsg (not the options file).
-// Runs on the lib's watcher thread: nothing here may throw (a range-for's ++ on a directory_iterator does when the
-// walk fails), so increment(ec).
-std::vector<std::filesystem::path> SlotFiles() {
-  std::vector<std::filesystem::path> out;
-  std::error_code ec;
-  for (std::filesystem::directory_iterator profile(g_user_data, ec), end; !ec && profile != end;
-       profile.increment(ec)) {
-    std::error_code ec2;
-    for (std::filesystem::directory_iterator slot(profile->path() / "41560930" / "00000001", ec2), send;
-         !ec2 && slot != send; slot.increment(ec2)) {
-      const std::string name = slot->path().filename().string();
-      if (name.find("OPTIONS") != std::string::npos) continue;
-      const auto file = slot->path() / (name + ".xsg");
-      std::error_code ec3;
-      if (std::filesystem::is_regular_file(file, ec3)) out.push_back(file);
-    }
-  }
-  return out;
-}
+// The slot saves (not the options file, not the photos of the slots' albums, which are save folders beside them).
+// Runs on the lib's watcher thread.
+std::vector<std::filesystem::path> SlotFiles() { return skylanders::portal::SlotSaves(g_user_data, "41560930"); }
 
 // Soul Gems from the slot save (2026-11-18): the game saves the slot right after a pickup, and this game's
 // own gems are the second field of the slot's CCollectibleTrackerSystemSlotSaveData, a 41-bit mask (portal/
