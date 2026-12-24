@@ -152,8 +152,8 @@ registers = ["r5"]
 # manifold, sub_83619FE8 makes it when the gap is below both bodies' look-ahead distance (body +0x3C, the engine's own
 # setting) + the way of this one step, and this function puts that distance into the body's reach at the end of a step.
 # src/hooks/duck_gallery_hook.cpp raises it there for the duck gallery's shots above 30 FPS (Core of Light #192). Safe:
-# only in Level_500, only for a body faster than 2400 units a second inside the gallery's box, and never lower than it
-# was; the function's own registers and results stay as they are for all others.
+# only in Level_500, only for a body at a shot's speed (2400 to 3600 units a second) inside the gallery's box, and never
+# lower than it was; the function's own registers and results stay as they are for all others.
 [[midasm_hook]]
 address = 0x8360ADE8
 name = "DuckGalleryReachHook"

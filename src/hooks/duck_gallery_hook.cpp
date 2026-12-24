@@ -12,11 +12,18 @@
 // counts for the discs, the boards and the search for pairs alike. Over all the places a step can start at, a shot
 // reaches pi / 8 of a step beside the rim; the look-ahead is that for the part of a 30 FPS step this one is short of (20
 // units at 60 FPS, 29 at 120). At 30 FPS it is 0 and nothing changes.
+//
+// Only the shots may get it, and they are known by their speed alone. A player set down somewhere else has gone the whole
+// way in one step: in the first run (2026-12-24) that was a million units a second, so a look-ahead of 10180 units, for
+// good, and all twelve targets were taken as soon as the game began. So nothing faster than a shot counts either, and a
+// body that no longer goes at a shot's speed gets its own value back.
 
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
+#include <mutex>
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
@@ -38,8 +45,8 @@ namespace {
 // Havok counts in metres: a unit of the game is an inch.
 constexpr float kUnit = 0.0254f;
 constexpr float kConsoleStep = 1.0f / 30.0f;
-// The shots go 3000 units a second; ducks and players stay far below this.
-constexpr float kFast = 2400.0f * kUnit;
+// The shots go 3000 units a second; ducks and players stay far below this, a body set down elsewhere is far above.
+constexpr float kSlowest = 2400.0f * kUnit, kFastest = 3600.0f * kUnit;
 // The gallery, as in frame_rate_hook.cpp's kSections.
 constexpr float kX0 = 5700.0f * kUnit, kX1 = 7700.0f * kUnit, kY0 = -9700.0f * kUnit, kY1 = -7950.0f * kUnit;
 
@@ -47,6 +54,16 @@ constexpr float kX0 = 5700.0f * kUnit, kX1 = 7700.0f * kUnit, kY0 = -9700.0f * k
 constexpr uint32_t kBodyPlace = 0x30, kBodyLookAhead = 0x3C, kMotionVelocity = 0x40, kStepSeconds = 0x20;
 
 std::atomic<bool> g_open{false};
+
+// The last bodies that got the longer look-ahead, with their own. A shot lives for a third of a second and there are two
+// or three at a time, so an entry is long out of use when the ring comes back to it.
+struct Raised {
+  std::atomic<uint32_t> body{0};
+  float own = 0.0f, given = 0.0f;
+};
+std::mutex g_raised_mutex;
+Raised g_raised[16];
+size_t g_next = 0;
 
 float LoadFloat(const uint8_t* at) {
   uint32_t bits;
@@ -83,16 +100,42 @@ void DuckGalleryReachHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r6) {
   const uint8_t* velocity = memory->TranslateVirtual<const uint8_t*>(r4.u32 + kMotionVelocity);
   const float x = LoadFloat(velocity), y = LoadFloat(velocity + 4), z = LoadFloat(velocity + 8);
   const float square = x * x + y * y + z * z;
-  if (!(square > kFast * kFast)) return;
+  if (!(square > kSlowest * kSlowest && square < kFastest * kFastest)) {
+    for (Raised& entry : g_raised) {
+      if (entry.body.load(std::memory_order_relaxed) != r3.u32) continue;
+      std::lock_guard lock(g_raised_mutex);
+      if (entry.body.load(std::memory_order_relaxed) != r3.u32) return;
+      // Another value there is not ours: the body is a new one at the same place.
+      uint8_t* ahead = memory->TranslateVirtual<uint8_t*>(r3.u32) + kBodyLookAhead;
+      if (LoadFloat(ahead) == entry.given) StoreFloat(ahead, entry.own);
+      entry.body.store(0, std::memory_order_relaxed);
+      return;
+    }
+    return;
+  }
   const float seconds = LoadFloat(memory->TranslateVirtual<const uint8_t*>(r6.u32 + kStepSeconds));
   if (!(seconds > 0.0f && seconds < kConsoleStep)) return;
   uint8_t* body = memory->TranslateVirtual<uint8_t*>(r3.u32);
   const float at_x = LoadFloat(body + kBodyPlace), at_y = LoadFloat(body + kBodyPlace + 4);
   if (!(at_x > kX0 && at_x < kX1 && at_y > kY0 && at_y < kY1)) return;
   const float ahead = std::sqrt(square) * (kConsoleStep - seconds) * 0.3927f;  // pi / 8
-  // Never less than the body has. The value goes with the body: a new one starts with its own again.
-  if (!(LoadFloat(body + kBodyLookAhead) < ahead)) return;
-  StoreFloat(body + kBodyLookAhead, ahead);
+  // Never less than the body has.
+  const float has = LoadFloat(body + kBodyLookAhead);
+  if (!(has < ahead)) return;
+  {
+    std::lock_guard lock(g_raised_mutex);
+    Raised* entry = nullptr;
+    for (Raised& known : g_raised) {
+      if (known.body.load(std::memory_order_relaxed) == r3.u32) entry = &known;
+    }
+    // The same body again: its step got shorter (it has our value), or it is a new shot where an earlier one was.
+    const bool ours = entry && has == entry->given;
+    if (!entry) entry = &g_raised[g_next++ % std::size(g_raised)];
+    if (!ours) entry->own = has;
+    entry->given = ahead;
+    entry->body.store(r3.u32, std::memory_order_relaxed);
+    StoreFloat(body + kBodyLookAhead, ahead);
+  }
   static std::atomic<bool> logged{false};
   if (!logged.exchange(true, std::memory_order_relaxed)) {
     REXLOG_INFO("Duck gallery: the shots reach {:.0f} units further around, as far as at 30 FPS", ahead / kUnit);
