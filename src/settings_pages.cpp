@@ -639,6 +639,7 @@ SettingsPage ExtrasPage() {
        "Gebiet ihres."}));
   page.settings.push_back(skylanders::GoldMultiplierCheatSetting());
   page.settings.push_back(skylanders::XpMultiplierCheatSetting());
+  page.settings.push_back(skylanders::GearbitMultiplierCheatSetting());
   // src/hooks/gong_cheat_hook.cpp: the battle gong's "is it a Sensei" answer (#20).
   page.settings.push_back(skylanders::CheatSetting(
       {"cheat_gong_for_everyone", "Gong for everyone", "Gong f\xC3\xBCr alle",
