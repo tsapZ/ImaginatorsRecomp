@@ -19,7 +19,7 @@ endif()
 # stays the default (as in SwapForceRecomp, where both ran about equally fast).
 set(REXGLUE_USE_VULKAN ON CACHE BOOL "Enable Vulkan graphics backend")
 # The SDK's native Vulkan renderer (rexgpu-native.dll, from rexglue-sdk PR #4) next to the Xenos one, picked with
-# gpu_backend = "native" (F4 > Frame rate > Graphics interface). A normal variable, not the cache: the SDK's
+# gpu_backend = "native" (F4 > Graphics > DirectX or Vulkan). A normal variable, not the cache: the SDK's
 # option() keeps it (CMP0077), so an older build folder's cached OFF doesn't win.
 set(REXGLUE_BUILD_NATIVE_GPU ON)
 
