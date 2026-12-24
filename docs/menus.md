@@ -83,7 +83,8 @@ the figures on the emulated portal, A marks one to take off, Continue takes them
 - **Extras:** unlock Nightmare mode (`nightmare_from_start`, off; the save isn't changed);
   older Skylanders at full strength (`older_skylanders_full_strength`, off; Core of Light #201: the
   game's 0.65 damage dealt and 1.5 damage taken for toys from the earlier games become the
-  Imaginators toys' 1.0; no cheat);
+  Imaginators toys' 1.0; no cheat). The portal menu says so once per start, when you pick an older
+  Skylander, and offers the switch (`older_skylanders_hint`, on; "don't show this again" turns it off);
   invincible (`cheat_no_health_loss`, off; a cheat: achievements don't
   unlock while it's on; the game's own god mode, only the players' Skylanders are spared);
   gong for everyone (`cheat_gong_for_everyone`, off; a cheat: any Skylander can ring the battle
