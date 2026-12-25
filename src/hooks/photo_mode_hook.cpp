@@ -10,6 +10,9 @@
 //     (+0x30, the developers' stepping from frame to frame) is taken as every frame's time instead of the real one when it
 //     isn't 0: a millionth of a second here. Only then _lastTime (+8) isn't kept, so it is set to now (sub_825D61F0) at the end;
 //     else the first frame would be as long as the mode was open.
+//   - Objects that may move in a pause take that time themselves in sub_82F68C48, but never less than 0.001 s: flames and floating
+//     books crept on and the fires went out after half a minute (laptop run, 2026-12-25). While the mode is open they get 0, as
+//     that function gives every other object in a pause (PhotoModeObjectTimeHook).
 //   - The camera, CCameraSystemInstance, is brought up to date once a frame by sub_82F48AC0: it moves _cameraModel (+0x40:
 //     place, turn, +0x74 the picture's horizontal angle in radians) and builds from it _viewMatrix, _projectionMatrix,
 //     their product and its inverse (+0x140 and on). The renderer's set-up sub_82BA8430 takes the view matrix and the angle
@@ -175,4 +178,9 @@ REX_HOOK_RAW(sub_82F48AC0) {
     return;
   }
   __imp__sub_82F48AC0(ctx, base);
+}
+
+// 0x82F69008 in sub_82F68C48: f12 is the time an object that may move in a pause gets for this frame.
+void PhotoModeObjectTimeHook(PPCRegister& f12) {
+  if (g_active) f12.f64 = 0;
 }
