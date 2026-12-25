@@ -61,6 +61,10 @@ constexpr uint32_t kCheckReasonOther = 0;
 constexpr uint32_t kCheckReasonTooManySkylanders = 1;
 constexpr uint32_t kErrorTooManyCharacterToys = 1;
 constexpr uint32_t kErrorTooManyCharacterToysForPlayer = 2;
+// eMMET_TooManyVehicleToys, the tenth name of the game's EMagicMomentErrorType: a vehicle in the story ("Vehicle
+// detected! Please remove the vehicle in story mode"). The library's reason 100 marks the vehicle.
+constexpr uint32_t kErrorTooManyVehicleToys = 9;
+constexpr uint32_t kCheckReasonVehicle = 100;
 // The error screen must stay this long before the portal check opens, and if it was closed with
 // the error still up, it comes back after a while.
 constexpr auto kErrorDelay = std::chrono::milliseconds(400);
@@ -123,6 +127,10 @@ std::optional<uint32_t> CurrentError(rex::memory::Memory* memory) {
   if (!state || *state != kStateError) return std::nullopt;
   const auto error = ReadGuest32(memory, *instance + kErrorTypeOffset);
   if (!error || *error > 64) return std::nullopt;
+  if (*error == kErrorTooManyVehicleToys) return kCheckReasonVehicle;
+  static uint32_t told = 0;  // watcher thread only
+  if (*error != told) REXLOG_INFO("Magic moment: the game's error is {}", *error);
+  told = *error;
   return *error == kErrorTooManyCharacterToys || *error == kErrorTooManyCharacterToysForPlayer
              ? kCheckReasonTooManySkylanders
              : kCheckReasonOther;
