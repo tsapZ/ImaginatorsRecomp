@@ -11,15 +11,9 @@
 //   functions call it, which then add the eCA_*ElementalBoost attributes.
 // - sub_82F39A30 and sub_82F39940: the gold and XP multipliers (luck, its element bonus, the catch-up for a
 //   Skylander below the area's level); the pickup code sub_82F45FC8 multiplies a pickup by them.
-// - sub_82F3BC18: the Gearbit multiplier, 1 + luck (eCA_GearbitLuckBase 32, Land 33, Sea 34, Sky 35).
-//   Its only caller is the pickup code sub_82F45FC8, kind 28: a collected Gearbit (sub_82EDE218)
-//   times this goes to the save's count (sub_829F95C8). Everything else calls that one itself
-//   (sub_82DF6C50 and sub_82BC9990 spend, sub_82DFD398 and sub_82D24DC0 give, script nodes too), and a load
-//   doesn't add: none of it is multiplied.
 //
-// Five midasm hooks (config/default.toml), each doing nothing while its cheat is off. Nothing is
-// written to the game's memory; the game saves the gold and the levels to the figure, the Gearbits
-// to its save.
+// Four midasm hooks (config/default.toml), each doing nothing while its cheat is off. Nothing is
+// written to the game's memory; the gold and the levels are saved to the figure by the game.
 
 #include <algorithm>
 
@@ -62,16 +56,6 @@ void ElementalPowerHook(PPCRegister& r3) {
   static bool logged = false;
   LogOnce(logged, "elemental power made an area's element check pass", double(r3.u64 & 0xFF), 1.0);
   r3.u64 = 1;
-}
-
-// Before 0x82F3BCD0 at the end of sub_82F3BC18, after fadds f1,f13,f0: f1 is the Gearbit multiplier.
-void GearbitMultiplierHook(PPCRegister& f1) {
-  const int k = skylanders::CheatGearbitMultiplier();
-  if (k <= 1) return;
-  static bool logged = false;
-  const double before = f1.f64;
-  f1.f64 = double(float(f1.f64 * k));
-  LogOnce(logged, "the Gearbit multiplier scaled the game's own", before, f1.f64);
 }
 
 // Before the blr of sub_82F39A30: f1 is the gold multiplier.
