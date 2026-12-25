@@ -214,7 +214,7 @@ REX_HOOK_RAW(sub_82EEB308) {
     static bool seller = false;
     if (imaginatorsrecomp::SellerWanted() || seller) {
       seller = imaginatorsrecomp::SellerWanted();
-      imaginatorsrecomp::SellerFrame(skylanders::dev::ArchiveLevel(), PlayerOf(base, entity));
+      imaginatorsrecomp::SellerFrame(ctx, base, skylanders::dev::ArchiveLevel(), PlayerOf(base, entity));
     }
     // In a vehicle the place is the seat's, in the vehicle: none then.
     if (!relative && skylanders::PlayerPlacesWanted()) {

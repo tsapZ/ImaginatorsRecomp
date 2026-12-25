@@ -26,6 +26,7 @@
 #include <rex/ppc/context.h>
 
 #include "dev/where.h"
+#include "hooks/shop_dialog_hook.h"
 #include "portal_rex/run_seller.h"
 #include "portal_rex/run_shop.h"
 
@@ -116,7 +117,7 @@ bool Pressed(PPCContext& ctx, uint8_t* base, uint32_t interaction) {
     return false;
   }
   const auto answer = skylanders::run::SellerTalkedTo(player);
-  if (answer.open) skylanders::run::OpenShopPage(player, answer.visit);
+  if (answer.open && !ShopDialogAsked(player, answer.visit)) skylanders::run::OpenShopPage(player, answer.visit);
   return true;
 }
 
@@ -124,8 +125,9 @@ bool Pressed(PPCContext& ctx, uint8_t* base, uint32_t interaction) {
 
 bool SellerWanted() { return REXCVAR_GET(run_seller) && REXCVAR_GET(run_shop) && REXCVAR_GET(run_soul_gems); }
 
-void SellerFrame(const std::string& level, uint32_t player) {
+void SellerFrame(PPCContext& ctx, uint8_t* base, const std::string& level, uint32_t player) {
   if (!SellerWanted() || !IsHub(level)) {
+    ShopDialogFrame(ctx, base, false);
     if (g_in_hub) skylanders::run::SellerFrame({});
     g_in_hub = g_there = false;
     return;
@@ -133,6 +135,7 @@ void SellerFrame(const std::string& level, uint32_t player) {
   if (player < g_age.size()) g_age[player] = 0;
   if (player != 0) return;
   g_in_hub = true;
+  ShopDialogFrame(ctx, base, true);
   ++g_age[1];
   // The game's own state only, no clock of the PC's. A talk or a scene lets no press through by itself.
   skylanders::run::SellerSight sight;
