@@ -1,4 +1,4 @@
-// Level scripts that count per frame go by time (Core of Light #192, #274).
+// Level scripts that count per frame go by time (Core of Light #192, #274, ImaginatorsRecomp #33).
 //
 // Some of the levels' scripts add or measure something once per frame, which is right only at the console's 30 FPS:
 //   - Sky Fortress' wrecking ball (Level_503). WreckingBallDetector::update_001 runs every frame (its updater's
@@ -8,6 +8,9 @@
 //     crane's place: at 60 FPS the crane ran twice as fast.
 //   - Golden Arcade's duck gallery (Level_500). common_Shooting_Gallery adds stick * -0.7 (up and down) and
 //     stick * -1.2 (sideways) degrees to the gun's angle: at 60 FPS it turned twice as fast.
+//   - Many parts of the levels, listed in level_script_time_table.h: bridges, lifts and geysers that go up and down with
+//     a sine whose angle gets a fixed step per frame, hamster wheels and flipping platforms with speed and damping per
+//     frame, the coil that is shaken loose.
 // All four steering additions sit in the stick listener's "holding" callback. It comes once a frame: the game's update
 // sub_82A43120, called by the main loop, updates the listeners' system once (sub_82903698), that every listener once
 // (CInputListener's sub_829032A0), and sub_828EE478 there calls "holding" once while the stick is off its middle.
@@ -15,6 +18,9 @@
 // So the scripts get marks when the game loads them, and the marks are answered in the game's time:
 //   - the steering factors become the next float after them. Where the script interpreter loads a float constant,
 //     ScriptFactorHook turns exactly these into factor * 30 * the frame's time.
+//   - so do the angles' steps (kStepOf), which keeps their movement as smooth as the frame rate.
+//   - an updater that adds and damps gets the interval -31: it runs in 30 of a second's frames, evenly spread
+//     (g_console_frame), so everything in it is as on the console.
 //   - the detector's interval changes from -1 to -30: still "every frame" to the game (it only asks whether it is above
 //     0), but WreckingBallWindowHook knows this updater by it and lets it run once about 1/30 s has gone by. The way it
 //     measures is the console's again, and so are 5 and 25.
@@ -31,6 +37,7 @@
 #include <optional>
 #include <span>
 
+#include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/ppc/context.h>
 #include <rex/system/kernel_state.h>
@@ -42,6 +49,8 @@ namespace {
 
 constexpr float kWindowMark = -30.0f;
 constexpr uint32_t kWindowMarkBits = 0xC1F00000;
+constexpr float kConsoleFrameMark = -31.0f;
+constexpr uint32_t kConsoleFrameMarkBits = 0xC1F80000;
 constexpr float kWindowSeconds = 0.028f;  // one frame at 30 FPS, two at 60, five at 144
 
 // The CClock object's pointer, and its _gameFrameTime in seconds (0.001 to 0.1, times the game's speed).
@@ -88,9 +97,30 @@ constexpr Constant kWreckingBall[] = {
     {kStart, 18, kWindowMarkBits}, {kCraneSideways, 6, kFactors[0].mark}, {kCraneUpDown, 6, kFactors[1].mark}};
 constexpr Constant kGallery[] = {{kGalleryUpDown, 6, kFactors[2].mark}, {kGallerySideways, 6, kFactors[3].mark}};
 
-std::atomic<bool> g_wrecking_ball_in_time{false};
+#include "hooks/level_script_time_table.h"
 
-struct Game {
+// The step per frame at 30 FPS a mark of the table stands for (the next float after it), or 0.
+float StepOf(uint32_t mark) {
+  switch (mark) {
+    case 0x3DCCCCCE: return 0.1f;
+    case 0x3F400001: return 0.75f;
+    case 0x3F800001: return 1.0f;
+    case 0x3FC00001: return 1.5f;
+    case 0x40000001: return 2.0f;
+    case 0x40800001: return 4.0f;
+    case 0x40A00001: return 5.0f;
+    case 0x41000001: return 8.0f;
+    case 0x41200001: return 10.0f;
+    default: return 0;
+  }
+}
+
+std::atomic<bool> g_wrecking_ball_in_time{false};
+// Whether this frame is one of the 30 a second the console would have had. The game's update thread only.
+bool g_console_frame = true;
+float g_console_frames_due = 0;
+
+struct Game {  // at most 8 constants
   std::span<const Constant> constants;
   std::atomic<bool>* in_time;  // set once its scripts have the marks, or null
   const char* what;
@@ -98,6 +128,17 @@ struct Game {
 const Game kGames[] = {
     {kWreckingBall, &g_wrecking_ball_in_time, "the wrecking ball's hits and its crane"},
     {kGallery, nullptr, "the duck gallery's aim"},
+    {kEA01, nullptr, "the Tech realm's bridge and buckets"},
+    {kEA02, nullptr, "the Fire realm's geysers and stairs"},
+    {kEA04, nullptr, "the Life realm's lift and shield"},
+    {kEA05, nullptr, "a realm's moon"},
+    {kEA08, nullptr, "a realm's stage and lights"},
+    {kEA09, nullptr, "a realm's turning rings"},
+    {kLevel503, nullptr, "the shaking of Sky Fortress' coil"},
+    {kLevel508, nullptr, "the hamster wheels"},
+    {kLevel509, nullptr, "the rolling pillars"},
+    {kLevel510, nullptr, "the flipping platforms"},
+    {kLevel512, nullptr, "the water buckets"},
 };
 
 // The only place of `what` in the code, or null (none, or more than one).
@@ -143,7 +184,7 @@ void LevelScriptTimeHook(PPCRegister& r17) {
   uint8_t* code = memory->TranslateVirtual<uint8_t*>(block + *start);
   uint8_t* end = code + *length;
   for (const Game& game : kGames) {
-    uint8_t* found[std::size(kFactors)] = {};
+    uint8_t* found[8] = {};
     size_t count = 0;
     for (size_t i = 0; i < game.constants.size(); ++i) {
       found[i] = Only(code, end, game.constants[i].code);
@@ -160,23 +201,39 @@ void LevelScriptTimeHook(PPCRegister& r17) {
   }
 }
 
+extern "C" void __imp__sub_828EF040(PPCContext& __restrict ctx, uint8_t* base);
+
+// The clock's update, once at the start of every frame of the game (it sets CClock's times): which of the frames are the
+// console's 30 a second. Below 30 FPS every one is.
+REX_HOOK_RAW(sub_828EF040) {
+  using namespace imaginatorsrecomp;
+  __imp__sub_828EF040(ctx, base);
+  g_console_frames_due = std::min(g_console_frames_due + FrameSeconds() * 30.0f, 1.0f);
+  g_console_frame = g_console_frames_due > 0.98f;  // 1/30 s is never exactly that long
+  if (g_console_frame) g_console_frames_due -= 1.0f;
+}
+
 // In the updaters' update (sub_82DFCDC8), before it asks whether the callback is due: f0 = the interval, f13 = the time
 // since the last callback. True: not yet.
 bool WreckingBallWindowHook(PPCRegister& f0, PPCRegister& f13) {
-  return f0.f64 == double(imaginatorsrecomp::kWindowMark) && f13.f64 < double(imaginatorsrecomp::kWindowSeconds);
+  using namespace imaginatorsrecomp;
+  if (f0.f64 >= 0) return false;
+  if (f0.f64 == double(kConsoleFrameMark)) return !g_console_frame;
+  return f0.f64 == double(kWindowMark) && f13.f64 < double(kWindowSeconds);
 }
 
 // In the script interpreter (sub_82592EA0), at the store of a float constant: r5 = its bits. Every script passes here,
-// so only four compares for all the others.
+// so only a few compares for all the others: a mark is the next float after a short number, and those end in 1, E, 4 or B.
 void ScriptFactorHook(PPCRegister& r5) {
   using namespace imaginatorsrecomp;
   const uint32_t bits = r5.u32;
+  float per_frame = StepOf(bits);
   for (const Factor& factor : kFactors) {
-    if (bits != factor.mark) continue;
-    const float now = factor.value * 30.0f * FrameSeconds();
-    uint32_t scaled;
-    std::memcpy(&scaled, &now, 4);
-    r5.u64 = scaled;
-    return;
+    if (bits == factor.mark) per_frame = factor.value;
   }
+  if (per_frame == 0) return;
+  const float now = per_frame * 30.0f * FrameSeconds();
+  uint32_t scaled;
+  std::memcpy(&scaled, &now, 4);
+  r5.u64 = scaled;
 }
