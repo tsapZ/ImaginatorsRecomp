@@ -2,8 +2,12 @@
 // has the menu, the controls and the pictures; the same file with other addresses in SuperChargers and Imaginators).
 //
 // All of it is the game's own, found in the recompiled code and its class lists (2026-12-24/25):
-//   - Its clock, the CClock at [0x837E4980], has _gamePaused at +0x24: sub_828EF040 then gives every frame a time of 0. The pause
-//     menu sets the same byte, so the mode doesn't open while it is set.
+//   - Its clock, the CClock at [0x837E4980], is set once at the start of every frame by sub_828EF040: the game's time of the frame
+//     (+0x20) and the ticks so far (+0x1C). The pause menu's byte _gamePaused (+0x24) can't be used, as the game's main loop
+//     (sub_82A43120) clears it every frame (sub_828DEB20) as long as no pause of its own is on; the mode doesn't open while it is
+//     set. And the clock gives no frame less than 0.001 s: flames and floating books crept on (measured in a laptop run,
+//     2026-12-25). So while the mode is open the frame's time is a millionth of a second (not 0, in case something divides by
+//     it) and the ticks stay where they are, set right after the clock's own update.
 //   - sub_82E26B58 and sub_82E27098 put the display away and bring it back, for cutscenes: the screen object at [0x837F0218] keeps a stack
 //     of who hid it (its count at [+68]+8, a lock at +52); one call of the one for each of the other.
 //   - Animations, flames and the like go by the other time in it, the system's, which runs on in a pause. Its _frameStep
@@ -36,6 +40,7 @@
 #include "portal/photo_view.h"
 #include "portal_rex/photo_mode.h"
 
+extern "C" void __imp__sub_828EF040(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void __imp__sub_82F48AC0(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void __imp__sub_82E26B58(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void __imp__sub_82E27098(PPCContext& __restrict ctx, uint8_t* base);
@@ -46,7 +51,7 @@ extern "C" void __imp__sub_82548578(PPCContext& __restrict ctx, uint8_t* base);
 
 namespace {
 
-constexpr uint32_t kClock = 0x837E4980, kLastTime = 8, kGamePaused = 0x24, kFrameStep = 0x30;
+constexpr uint32_t kClock = 0x837E4980, kLastTime = 8, kGameTicks = 0x1C, kGameFrameTime = 0x20, kGamePaused = 0x24, kFrameStep = 0x30;
 constexpr float kStill = 1e-6f;  // the game takes less than 5e-7 for "not stepping"
 constexpr uint32_t kScreen = 0x837F0218, kHiders = 68, kScreenLock = 52;
 constexpr uint32_t kInitialized = 0x124;
@@ -82,12 +87,11 @@ void Call(PPCContext& ctx, uint8_t* base, void (*function)(PPCContext& __restric
   ctx.fpscr.restoreGuestBits(saved.fpscr.csr);
 }
 
-void SetPaused(PPCContext& ctx, uint8_t* base, bool paused) {
+void SetStill(PPCContext& ctx, uint8_t* base, bool still) {
   const uint32_t clock = Load32(base, kClock);
   if (!GuestPointer(clock)) return;
-  base[clock + kGamePaused] = paused ? 1 : 0;
-  StoreFloat(base, clock + kFrameStep, paused ? kStill : 0.0f);
-  if (!paused) Call(ctx, base, __imp__sub_825D61F0, [&](PPCContext& c) { c.r3.u64 = clock + kLastTime; });
+  StoreFloat(base, clock + kFrameStep, still ? kStill : 0.0f);
+  if (!still) Call(ctx, base, __imp__sub_825D61F0, [&](PPCContext& c) { c.r3.u64 = clock + kLastTime; });
 }
 
 // The game's own camera to start from. False if it can't be read.
@@ -103,7 +107,7 @@ bool Begin(PPCContext& ctx, uint8_t* base, uint32_t camera) {
   g_camera = camera;
   for (uint32_t i = 0; i < 3; ++i) g_model[i] = Load32(base, camera + kModel + 4 * i);
   g_model[3] = Load32(base, camera + kAngle);
-  SetPaused(ctx, base, true);
+  SetStill(ctx, base, true);
   Call(ctx, base, __imp__sub_82E26B58, [](PPCContext&) {});
   g_hidden = true;
   g_active = true;
@@ -118,7 +122,7 @@ void End(PPCContext& ctx, uint8_t* base) {
     Store32(base, g_camera + kAngle, g_model[3]);
   }
   if (g_hidden) Call(ctx, base, __imp__sub_82E27098, [](PPCContext&) {});
-  SetPaused(ctx, base, false);
+  SetStill(ctx, base, false);
   g_hidden = g_active = false;
   g_camera = 0;
   REXLOG_INFO("Photo mode: the game's time goes on");
@@ -166,6 +170,17 @@ bool PhotoModeCanOpen() {
 }
 
 }  // namespace imaginatorsrecomp
+
+// The clock's update: r3 = the CClock. The game's time of this frame and its ticks are the last things it sets.
+REX_HOOK_RAW(sub_828EF040) {
+  const uint32_t clock = ctx.r3.u32;
+  const bool still = g_active && clock == Load32(base, kClock);
+  const uint32_t ticks = still ? Load32(base, clock + kGameTicks) : 0;
+  __imp__sub_828EF040(ctx, base);
+  if (!still) return;
+  Store32(base, clock + kGameTicks, ticks);
+  StoreFloat(base, clock + kGameFrameTime, kStill);
+}
 
 // The camera's frame: r3 = the CCameraSystemInstance, f1 = the frame's time.
 REX_HOOK_RAW(sub_82F48AC0) {
