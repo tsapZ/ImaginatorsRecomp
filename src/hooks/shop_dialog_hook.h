@@ -13,6 +13,9 @@ namespace imaginatorsrecomp {
 // can't, then the page of our own is the shop.
 bool ShopDialogAsked(uint32_t player, uint32_t visit);
 
+// The window is up, or one of its questions follows.
+bool ShopDialogOpen();
+
 // Once a frame (seller_hook.cpp); `hub`: the hub is there.
 void ShopDialogFrame(PPCContext& ctx, uint8_t* base, bool hub);
 

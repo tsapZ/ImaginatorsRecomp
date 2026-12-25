@@ -254,6 +254,8 @@ bool ShopDialogAsked(uint32_t player, uint32_t visit) {
   return true;
 }
 
+bool ShopDialogOpen() { return g_step != Step::kClosed; }
+
 void ShopDialogFrame(PPCContext& ctx, uint8_t* base, bool hub) {
   if (g_step == Step::kClosed) return;
   if (!hub) {
