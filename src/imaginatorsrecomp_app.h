@@ -25,6 +25,7 @@
 
 #include "dev/input_script.h"
 #include "dev/write_watch.h"
+#include "hooks/photo_mode_hook.h"
 #include "hooks/ultrawide_hook.h"
 #include "hooks/where_hook.h"
 #include "game/figure_check.h"
@@ -40,6 +41,7 @@
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/closing.h"
 #include "portal_rex/discord_presence.h"
+#include "portal_rex/photo_mode.h"
 #include "portal_rex/player_places.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/portal_menu_input.h"
@@ -118,6 +120,7 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     imaginatorsrecomp::StopMagicMomentWatch();
     // The menu's textures belong to the immediate drawer, which goes away right after this.
     skylanders::ShutdownAchievementsMenu();
+    skylanders::ShutdownPhotoMode();
     skylanders::ShutdownPortalMenu();
     skylanders::ShutdownPlayerMenu();
     skylanders::ShutdownSettingsMenu();
@@ -373,6 +376,9 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     skylanders::SetPortalMenuConfigPath(settings_path_);
     // L3 + R3 or F9: which controller plays as which player.
     skylanders::RegisterPlayerMenu(drawer, &app_context());
+    // F1 or F4 > Game: the game stands still and the camera flies (hooks/photo_mode_hook.cpp).
+    skylanders::RegisterPhotoMode(drawer, &app_context(), window(),
+                                  {"Imaginators", &imaginatorsrecomp::PhotoModeCanOpen});
     // The settings menu takes F4 (and Back + RB); the SDK's full list of every setting moves to
     // F11 and stays reachable from the menu's last page (F10 until 2026-12-21, but that is Play
     // together's lobby key while a co-op game is hosted).
