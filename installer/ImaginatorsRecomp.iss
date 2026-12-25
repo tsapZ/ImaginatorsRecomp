@@ -1,5 +1,5 @@
 #define MyAppName "Imaginators Recompiled"
-#define MyAppVersion "0.11.0-beta.9"
+#define MyAppVersion "0.12.0-beta.1"
 #define MyAppExeName "imaginatorsrecompiled.exe"
 
 [Setup]
