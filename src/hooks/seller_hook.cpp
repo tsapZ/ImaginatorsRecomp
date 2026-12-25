@@ -2,8 +2,8 @@
 // Who he is: kSeller below, one line. Who has the shop is the library's (portal_rex/run_seller.h), the page too (run_shop.h).
 // Without such a run the hook here goes straight on to the game's own function.
 //
-// Nobody is made and nobody is taken away: Hugo stands beside the hub's shop tower at -1580 -1276 1171 (Hub_2016_Art_01.igz) with
-// a chat of his own, and only the press on him opens our page instead of it. Persephone's press opens the abilities, so not her.
+// Nobody is made and nobody is taken away: Buzz stands at the training ground at 1172 265 1320, from the first visit on, with
+// a chat of his own, and only the press on him opens our page instead of it. Persephone's press opens the abilities, so not her; Hugo is not there yet in an early save (tour 2026-12-25).
 //
 // The press, read in the recompiled code (2026-12-25), instruction for instruction as in SuperChargers: a CInteraction (vtable
 // 8215E020) has at +0x10 a handle to its entity, at +0x38 the state, at +0x3C a handle to the player (CPlayer, _playerId at
@@ -41,7 +41,7 @@ namespace imaginatorsrecomp {
 namespace {
 
 // Who sells: the hub's entity of this name.
-constexpr std::string_view kSeller = "Hugo";
+constexpr std::string_view kSeller = "Buzz_Character";
 // The hub as the game names its archive (Hub_2016.pak), in lower case.
 constexpr std::string_view kHub = "hub_2016";
 bool IsHub(std::string_view level) {
@@ -87,7 +87,7 @@ uint32_t Behind(PPCContext& ctx, uint8_t* base, uint32_t at) {
   return GuestPointer(ctx.r3.u32) ? ctx.r3.u32 : 0;
 }
 
-// An entity's name without the level in front ("Hub_2016.Hugo" and "Hugo" are both his). Bit 0 of a text's address is a tag.
+// An entity's name without the level in front ("Hub_2016.Buzz_Character" and "Buzz_Character" are both his). Bit 0 of a text's address is a tag.
 std::string NameOf(uint8_t* base, uint32_t entity) {
   const uint32_t text = Load(base, entity + kEntityName) & ~1u;
   std::string name;
@@ -141,7 +141,7 @@ void SellerFrame(const std::string& level, uint32_t player) {
   sight.players = 1u | (g_age[1] < kGoneAfter ? 2u : 0u);
   if (skylanders::run::SellerFrame(sight).make) {
     g_there = true;  // nothing to make
-    REXLOG_INFO("Seller: Hugo, the hub's own, beside the shop tower");
+    REXLOG_INFO("Seller: Buzz, the hub's own, at the training ground");
   }
 }
 
