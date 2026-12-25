@@ -30,6 +30,7 @@
 #include <rex/system/kernel_state.h>
 
 #include "dev/where.h"
+#include "hooks/seller_hook.h"
 #include "portal_rex/player_places.h"
 #include "portal/run_logic.h"
 #include "portal/vv_save.h"
@@ -217,6 +218,12 @@ REX_HOOK_RAW(sub_82EEB308) {
     const float x = LoadFloat(base, entity + 16), y = LoadFloat(base, entity + 20);
     const bool relative = Load32(base, entity + 8) != 0;
     skylanders::dev::ReportPlayerFrame(component, x, y, LoadFloat(base, entity + 24), relative);
+    // The shop character in the hub (seller_hook.cpp), only in a run that has him; the first call without one tells it so.
+    static bool seller = false;
+    if (imaginatorsrecomp::SellerWanted() || seller) {
+      seller = imaginatorsrecomp::SellerWanted();
+      imaginatorsrecomp::SellerFrame(skylanders::dev::ArchiveLevel(), PlayerOf(base, entity));
+    }
     // In a vehicle the place is the seat's, in the vehicle: none then.
     if (!relative && skylanders::PlayerPlacesWanted()) {
       skylanders::NotePlayerPlace(PlayerOf(base, entity), x, y, LoadFloat(base, entity + 24) + kOverHead);
