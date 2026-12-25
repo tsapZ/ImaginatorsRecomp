@@ -7,9 +7,11 @@
 //
 // The press, read in the recompiled code (2026-12-25), instruction for instruction as in SuperChargers: a CInteraction (vtable
 // 8215E020) has at +0x10 a handle to its entity, at +0x38 the state, at +0x3C a handle to the player (CPlayer, _playerId at
-// +0x40). When a press got through, its state "interacting" (vtable 8215A788, on enter sub_82F4BAB0) sets the state to 4 and
-// calls sub_82F43EE8: sound, picture, the event and the message to the entity. For the shop character in such a run that call is
-// left out: his script hears nothing of the press. Nothing is written into the game.
+// +0x40). A press that got through sets the state to 5, "interacted" (sub_82F4B2C8), which calls sub_82F43998: the sound, the event
+// and the message to the entity.
+// state 4 is somebody who is still holding the button and has a function of its own; a run with a log of both showed a short press on
+// Ari in SuperChargers go from 3 (the button shows) straight to 5. For the shop character in such a
+// run that call is left out: his script hears nothing of the press. Nothing is written into the game.
 
 #include "hooks/seller_hook.h"
 
@@ -32,7 +34,7 @@ REXCVAR_DECLARE(bool, run_soul_gems);
 REXCVAR_DECLARE(bool, run_shop);
 REXCVAR_DECLARE(bool, run_seller);
 
-extern "C" void __imp__sub_82F43EE8(PPCContext& __restrict ctx, uint8_t* base);
+extern "C" void __imp__sub_82F43998(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void sub_82494D40(PPCContext& __restrict ctx, uint8_t* base);  // the object of the handle at r3, 0 for none
 
 namespace imaginatorsrecomp {
@@ -77,7 +79,7 @@ class GuestCall {
   PPCContext saved_;
 };
 
-// The object behind the handle at `at`, the way sub_82F43EE8 itself asks for the entity and the player.
+// The object behind the handle at `at`, the way sub_82F43998 itself asks for the entity and the player.
 uint32_t Behind(PPCContext& ctx, uint8_t* base, uint32_t at) {
   GuestCall call(ctx);
   ctx.r3.u64 = at;
@@ -147,8 +149,8 @@ void SellerFrame(const std::string& level, uint32_t player) {
 
 // What a press on somebody or something does (see the top). Left out only for the shop keeper in a run with the shop; for
 // everything else the game's own function runs as it is.
-REX_HOOK_RAW(sub_82F43EE8) {
+REX_HOOK_RAW(sub_82F43998) {
   using namespace imaginatorsrecomp;
   if (SellerWanted() && IsHub(skylanders::dev::ArchiveLevel()) && Pressed(ctx, base, ctx.r3.u32)) return;
-  __imp__sub_82F43EE8(ctx, base);
+  __imp__sub_82F43998(ctx, base);
 }
