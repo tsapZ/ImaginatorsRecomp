@@ -5,7 +5,7 @@
 // 111", a class' one "...!UI_TFB!MenuComponents!ClassIcon_<Weapon>`tga,111": round 64 x 64 DXT5 pictures with five levels,
 // see-through at the corners, upside down (CollectibleTrackerIcons.pak, Crash's and Cortex' in Level_Crash.pak; all 41
 // materials SoulGems_2016_materials,Soulgem_* read 2026-12-24; the menus have the class icons in copies of one level).
-// Every texture the game loads is an igImage2 (vtable 8237CC28): its name at +8 ("_S601_Penguin"), the size at +0x34 and
+// Every texture the game loads is an igImage2 (vtable 8237CC28): its name at +8 ("S601_Penguin"), the size at +0x34 and
 // +0x36, the levels at +0x3A, its GPU texture's handle at +0x54, -1 until the first draw makes it, which sub_8269ADB8 does
 // (r4 the visual context, r5 the igImage2; its only caller is sub_8269AFD0). sub_82610798 (r3 the context, r4 the handle; a
 // leaf that only walks the pool's blocks) gives the texture's record: a D3D texture object at +8, whose fetch constant is at
@@ -65,17 +65,17 @@ extern "C" void sub_82610798(PPCContext& __restrict ctx, uint8_t* base);
 
 namespace {
 
-// The gems' textures by their images' names.
+// The gems' textures by their images' names (seen in the running game without the underscore their files have in front).
 constexpr std::string_view kGems[] = {
-    "_S601_Penguin", "_S602_Triceratops", "_S603_UndeadAx", "_S604_LifeWhip", "_S605_DarkSnakeMage",
-    "_S606_EarthDumbell", "_S607_Falconer", "_S608_FireSamurai", "_S609_LifeSword", "_S610_DrKrankcase",
-    "_S611_HoodSickle", "_S612_TaeKwonCrow", "_S613_GoldenQueen", "_S614_Wolfgang", "_S615_Painyatta",
-    "_S616_StaffSphinx", "_S617_ThrownFourArms", "_S618_ArcherGoat", "_S619_TwinbladesLightGirl",
-    "_S620_BazookaFireFox", "_S621_ChompyMage", "_S622_Air_Bad_Juju", "_S623_Water_Grave_Clobberer",
-    "_S624_Light_Blaster_Tron", "_S625_ArcherRobot", "_S626_TwinbladesChainsaw", "_S627_Sensei_Kaos",
-    "_S628_SwordArmor", "_S629_PistolSquid", "_S630_Sensei_CrashBandicoot", "_S631_Sensei_NeoCortex",
-    "_ClassIcon_Archer", "_ClassIcon_Bazooka", "_ClassIcon_Blades", "_ClassIcon_Club", "_ClassIcon_Doubler",
-    "_ClassIcon_Fist", "_ClassIcon_Mage", "_ClassIcon_Pistol", "_ClassIcon_Sword", "_ClassIcon_Thrown"};
+    "S601_Penguin", "S602_Triceratops", "S603_UndeadAx", "S604_LifeWhip", "S605_DarkSnakeMage",
+    "S606_EarthDumbell", "S607_Falconer", "S608_FireSamurai", "S609_LifeSword", "S610_DrKrankcase",
+    "S611_HoodSickle", "S612_TaeKwonCrow", "S613_GoldenQueen", "S614_Wolfgang", "S615_Painyatta",
+    "S616_StaffSphinx", "S617_ThrownFourArms", "S618_ArcherGoat", "S619_TwinbladesLightGirl",
+    "S620_BazookaFireFox", "S621_ChompyMage", "S622_Air_Bad_Juju", "S623_Water_Grave_Clobberer",
+    "S624_Light_Blaster_Tron", "S625_ArcherRobot", "S626_TwinbladesChainsaw", "S627_Sensei_Kaos",
+    "S628_SwordArmor", "S629_PistolSquid", "S630_Sensei_CrashBandicoot", "S631_Sensei_NeoCortex",
+    "ClassIcon_Archer", "ClassIcon_Bazooka", "ClassIcon_Blades", "ClassIcon_Club", "ClassIcon_Doubler",
+    "ClassIcon_Fist", "ClassIcon_Mage", "ClassIcon_Pistol", "ClassIcon_Sword", "ClassIcon_Thrown"};
 constexpr uint32_t kSide = 64;
 constexpr uint32_t kLevels = 5;
 constexpr int kMarkSide = 128;  // ours, sharper than the game's portraits
@@ -191,6 +191,7 @@ uint32_t JoinerTracker(const uint8_t* base, uint32_t found) {
       const std::string toy = ToyOf(base, tracker);
       if (toy.empty() || skylanders::portal::run::NameKey(own ? name : toy) != key) continue;
       REXLOG_INFO("Soul Gem mark: the message for {}'s gem shows {}", gem, joins);
+      skylanders::GemBoxNames(joins);  // the menu's own line would only cover it
       return tracker;
     }
   }
@@ -232,7 +233,8 @@ REX_HOOK_RAW(sub_8269ADB8) {
   const uint32_t text = Word(base, image + kImageName) & ~1u;  // the lowest bit may be a tag
   if (text < 0x40000000 || text >= 0xC0000000) return;
   const char* chars = reinterpret_cast<const char*>(base + text);
-  const std::string_view name(chars, strnlen(chars, 64));
+  std::string_view name(chars, strnlen(chars, 64));
+  if (name.starts_with('_')) name.remove_prefix(1);
   bool gem = false;
   for (const std::string_view portrait : kGems) gem = gem || name == portrait;
   if (!gem) return;
@@ -241,7 +243,7 @@ REX_HOOK_RAW(sub_8269ADB8) {
   call.r4.u64 = handle;
   sub_82610798(call, base);
   if (const uint32_t record = call.r3.u32) {
-    skylanders::GemTextureMade(base, record + kRecordFetch, kSide, kSide, std::string(name.substr(1)));
+    skylanders::GemTextureMade(base, record + kRecordFetch, kSide, kSide, std::string(name));
   }
 }
 
