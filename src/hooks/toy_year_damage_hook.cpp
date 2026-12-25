@@ -25,6 +25,10 @@
 REXCVAR_DEFINE_BOOL(older_skylanders_full_strength, false, "Game",
                     "Skylanders from the earlier games deal and take damage like Imaginators' own (the game "
                     "lowers them: 0.65 times the damage dealt, 1.5 times the damage taken)");
+// The portal menu's hint about it (skylanders-portal SetOlderSkylanderHint); the menu turns this off.
+REXCVAR_DEFINE_BOOL(older_skylanders_hint, true, "Game",
+                    "The portal menu says once per start, when you pick a Skylander from the earlier games, that they are "
+                    "weaker in this game, and offers older_skylanders_full_strength. Off: never again");
 
 namespace {
 
