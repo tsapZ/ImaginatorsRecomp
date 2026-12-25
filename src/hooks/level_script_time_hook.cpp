@@ -10,7 +10,7 @@
 //     stick * -1.2 (sideways) degrees to the gun's angle: at 60 FPS it turned twice as fast.
 //   - Many parts of the levels, listed in level_script_time_table.h: bridges, lifts and geysers that go up and down with
 //     a sine whose angle gets a fixed step per frame, hamster wheels and flipping platforms with speed and damping per
-//     frame, the coil that is shaken loose.
+//     frame, the coil that is shaken loose, the arcade tank, the water cannon and two parts in the air.
 // All four steering additions sit in the stick listener's "holding" callback. It comes once a frame: the game's update
 // sub_82A43120, called by the main loop, updates the listeners' system once (sub_82903698), that every listener once
 // (CInputListener's sub_829032A0), and sub_828EE478 there calls "holding" once while the stick is off its middle.
@@ -134,6 +134,10 @@ const Game kGames[] = {
     {kEA05, nullptr, "a realm's moon"},
     {kEA08, nullptr, "a realm's stage and lights"},
     {kEA09, nullptr, "a realm's turning rings"},
+    {kLevel500, nullptr, "the arcade tank"},
+    {kLevel501WaterCannon, nullptr, "the water cannon"},
+    {kPU06, nullptr, "the ship around the planet"},
+    {kPU07, nullptr, "the bomber"},
     {kLevel503, nullptr, "the shaking of Sky Fortress' coil"},
     {kLevel508, nullptr, "the hamster wheels"},
     {kLevel509, nullptr, "the rolling pillars"},
@@ -223,7 +227,7 @@ bool WreckingBallWindowHook(PPCRegister& f0, PPCRegister& f13) {
 }
 
 // In the script interpreter (sub_82592EA0), at the store of a float constant: r5 = its bits. Every script passes here,
-// so only a few compares for all the others: a mark is the next float after a short number, and those end in 1, E, 4 or B.
+// so only a few compares for all the others.
 void ScriptFactorHook(PPCRegister& r5) {
   using namespace imaginatorsrecomp;
   const uint32_t bits = r5.u32;
