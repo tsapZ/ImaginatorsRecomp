@@ -79,9 +79,8 @@ constexpr std::string_view kGems[] = {
     "S616_StaffSphinx", "S617_ThrownFourArms", "S618_ArcherGoat", "S619_TwinbladesLightGirl",
     "S620_BazookaFireFox", "S621_ChompyMage", "S622_Air_Bad_Juju", "S623_Water_Grave_Clobberer",
     "S624_Light_Blaster_Tron", "S625_ArcherRobot", "S626_TwinbladesChainsaw", "S627_Sensei_Kaos",
-    "S628_SwordArmor", "S629_PistolSquid", "S630_Sensei_CrashBandicoot", "S631_Sensei_NeoCortex",
-    "ClassIcon_Archer", "ClassIcon_Bazooka", "ClassIcon_Blades", "ClassIcon_Club", "ClassIcon_Doubler",
-    "ClassIcon_Fist", "ClassIcon_Mage", "ClassIcon_Pistol", "ClassIcon_Sword", "ClassIcon_Thrown"};
+    "S628_SwordArmor", "S629_PistolSquid", "S630_Sensei_CrashBandicoot", "S631_Sensei_NeoCortex"};
+// Not the ten "ClassIcon_<Weapon>": a battle class's gem teaches its Imaginators something and brings nobody.
 constexpr uint32_t kSide = 64;
 constexpr uint32_t kLevels = 5;
 constexpr int kMarkSide = 128;  // ours, sharper than the game's portraits
