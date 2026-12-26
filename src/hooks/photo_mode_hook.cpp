@@ -169,10 +169,9 @@ bool PhotoModeCanOpen() {
   return Load32(base, screen + kScreenLock) == 0 && GuestPointer(hiders) && Load32(base, hiders + 8) == 0;
 }
 
-}  // namespace imaginatorsrecomp
-
-// The clock's update: r3 = the CClock. The game's time of this frame and its ticks are the last things it sets.
-REX_HOOK_RAW(sub_828EF040) {
+// The clock's update: r3 = the CClock. The game's time of this frame and its ticks are the last things it sets. Its hook is
+// level_script_time_hook.cpp's, which counts the console's frames after it.
+void ClockUpdate(PPCContext& ctx, uint8_t* base) {
   const uint32_t clock = ctx.r3.u32;
   const bool still = g_active && clock == Load32(base, kClock);
   const uint32_t ticks = still ? Load32(base, clock + kGameTicks) : 0;
@@ -181,6 +180,8 @@ REX_HOOK_RAW(sub_828EF040) {
   Store32(base, clock + kGameTicks, ticks);
   StoreFloat(base, clock + kGameFrameTime, kStill);
 }
+
+}  // namespace imaginatorsrecomp
 
 // The camera's frame: r3 = the CCameraSystemInstance, f1 = the frame's time.
 REX_HOOK_RAW(sub_82F48AC0) {

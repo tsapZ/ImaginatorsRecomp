@@ -43,6 +43,7 @@
 #include <rex/system/kernel_state.h>
 
 #include "game/guest_memory.h"
+#include "hooks/photo_mode_hook.h"
 
 namespace imaginatorsrecomp {
 namespace {
@@ -205,14 +206,12 @@ void LevelScriptTimeHook(PPCRegister& r17) {
   }
 }
 
-extern "C" void __imp__sub_828EF040(PPCContext& __restrict ctx, uint8_t* base);
-
 // The clock's update, once at the start of every frame of the game (it sets CClock's times): which of the frames are the
 // console's 30 a second. Below 30 FPS every one is. What is left over counts for the next one, or 75 FPS would give 25 a
 // second and 40 only 20; at most one frame of it, so that a slow stretch isn't caught up on afterwards.
 REX_HOOK_RAW(sub_828EF040) {
   using namespace imaginatorsrecomp;
-  __imp__sub_828EF040(ctx, base);
+  ClockUpdate(ctx, base);
   g_console_frames_due += FrameSeconds() * 30.0f;
   g_console_frame = g_console_frames_due > 0.98f;  // 1/30 s is never exactly that long
   if (g_console_frame) g_console_frames_due = std::min(g_console_frames_due - 1.0f, 1.0f);
