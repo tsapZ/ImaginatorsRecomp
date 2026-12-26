@@ -107,6 +107,7 @@
 #include "portal_rex/menu_draw.h"
 #include "portal/centred_picture.h"
 #include "portal/figure_catalog.h"
+#include "portal/soul_gem_frame.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/run_rules.h"
 
@@ -156,6 +157,15 @@ constexpr std::string_view kCoinTexture = "textures@!ui!AbilityShop_2015!coin_ic
 // The Senseis' symbol (120x120, a golden bud between two leaves), in permanent.pak: the menu's small mark on them.
 constexpr char kSenseiArchive[] = "permanent.pak";
 constexpr std::string_view kSenseiTexture = "textures@!UI_TFB!MenuComponents!ClassIcon_Sensei3`tga,101.igz";
+// The frame of a Soul Gem for the shop page of a run (portal_rex/run_shop_look.h), as art "soulgem:frame", read when it asks:
+// the rim of the menus' Soul Gem with a question mark, "textures/GuiStandard_diffuse,textures@!UI_TFB!MenuComponents!
+// SoulGem_001`tga,101.igz" in juicedomain_permanent.pak (172x172, the gem 80 wide in it), whose middle is opened (portal/
+// soul_gem_frame.h). The gems have no pictures of their own here: the figure's collection icon goes into the frame. Found by
+// the archives' file names, 2026-12-24.
+constexpr char kSoulGemArchive[] = "juicedomain_permanent.pak";
+constexpr std::string_view kSoulGemTexture = "textures@!UI_TFB!MenuComponents!SoulGem_001`tga,101.igz";
+// How far the gem reaches in it, of its half width: up to the bright edge of the gold rim (at 0.55 some of its pink stays).
+constexpr float kSoulGemHole = 0.58f;
 // The menu's element names (portal_menu.h's "element:<name>" keys). Kaos is Kaos's own element
 // (ElementIcon_Kaos; the menu has it since 2026-12-02, Core of Light #71).
 constexpr std::string_view kElements[] = {"magic", "earth", "water", "fire",  "tech",
@@ -271,6 +281,7 @@ std::unordered_map<std::string, std::shared_ptr<const FigureImage>> g_icons;  //
 std::unordered_map<uint16_t, size_t> g_classes;  // sensei toy id -> kClasses index
 std::unordered_map<uint32_t, std::string> g_names_de;  // by id << 16 | catalog variant
 bool g_ready = false;
+std::shared_ptr<const FigureImage> g_soul_gem_frame;  // read when the shop page asks
 
 // The collection material a handle names, or empty.
 std::string CollectionMaterial(const IgzFile& igz, uint32_t handle) {
@@ -673,6 +684,20 @@ int IndexItemPictures(const std::filesystem::path& archives, IconMap& icons) {
   return count;
 }
 
+// Reads the Soul Gem's frame, for g_soul_gem_frame.
+void ReadSoulGemFrame(std::filesystem::path rom) {
+  auto archive = IgaArchive::Open(rom / "archives" / kSoulGemArchive);
+  std::shared_ptr<const FigureImage> frame;
+  for (size_t i = 0; archive && !frame && i < archive->size(); ++i) {
+    if (!EndsWith(archive->name(i), kSoulGemTexture)) continue;
+    if (auto picture = ReadPicture(*archive, i)) frame = skylanders::portal::SoulGemFrame(*picture, kSoulGemHole);
+    break;
+  }
+  REXLOG_INFO("Toy images: Soul Gem frame {}", frame ? "read" : "missing");
+  std::lock_guard<std::mutex> lock(g_mutex);
+  g_soul_gem_frame = std::move(frame);
+}
+
 void Load(std::filesystem::path rom) {
   const auto start = Clock::now();
   auto toydata = IgaArchive::Open(rom / "archives" / kToyDataArchive);
@@ -826,7 +851,14 @@ void InstallToyImages(const std::filesystem::path& rom_dir) {
   skylanders::SetFigureStatsTraitProvider(CrystalTrait);
   skylanders::run::SetCrystalClassProvider(CrystalClassOf);
   skylanders::SetFigureNameProvider(GermanName);
-  skylanders::SetArtImageProvider([](const std::string& key) -> std::shared_ptr<const FigureImage> {
+  skylanders::SetArtImageProvider([rom_dir](const std::string& key) -> std::shared_ptr<const FigureImage> {
+    if (key.starts_with("soulgem:")) {
+      // Only a run's shop page asks for it.
+      static std::once_flag asked;
+      std::call_once(asked, [&] { std::thread(ReadSoulGemFrame, rom_dir).detach(); });
+      std::lock_guard<std::mutex> lock(g_mutex);
+      return key == "soulgem:frame" ? g_soul_gem_frame : nullptr;
+    }
     if (auto hat = HatPicture(key)) return hat;  // "hat:<number>" (hats.cpp)
     if (key.starts_with("upgrade:")) return UpgradeImage(key);  // toy_upgrades.cpp
     std::lock_guard<std::mutex> lock(g_mutex);

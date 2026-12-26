@@ -12,6 +12,7 @@
 #include "portal_rex/discord_presence.h"
 #include "portal_rex/player_menu.h"
 #include "portal_rex/settings_schema.h"
+#include "portal_rex/shared_progress_play.h"
 #include "portal_rex/mods.h"
 
 namespace imaginatorsrecomp {
@@ -33,17 +34,20 @@ Setting PresetSetting() {
   s.help_en =
       "Sets the most important picture settings for you, all at once.\n"
       "Performance: for weaker PCs.\n"
+      "Full HD: for 1080p screens and older graphics cards, about one and a half times the frame rate of Quality.\n"
       "Quality (recommended): for most gaming PCs. Sharp on screens up to 1440p, and much faster than Best on a 4K "
       "screen.\n"
       "Best: for 4K screens and a strong graphics card.";
   s.help_de =
       "Stellt die wichtigsten Bild-Einstellungen auf einmal f\xC3\xBCr dich ein.\n"
       "Leistung: f\xC3\xBCr schw\xC3\xA4" "chere PCs.\n"
+      "Full HD: f\xC3\xBCr 1080p-Bildschirme und \xC3\xA4ltere Grafikkarten, etwa die anderthalbfache Bildrate von Qualit\xC3\xA4t.\n"
       "Qualit\xC3\xA4t (empfohlen): f\xC3\xBCr die meisten Gaming-PCs. Scharf auf Bildschirmen bis 1440p und auf "
       "einem 4K-Bildschirm viel schneller als Beste.\n"
       "Beste: f\xC3\xBCr 4K-Bildschirme und eine starke Grafikkarte.";
   s.options = {{"fastest", "Fastest", "Schnellste"},
                {"performance", "Performance", "Leistung"},
+               {"fullhd", "Full HD", "Full HD"},
                {"quality", "Quality", "Qualit\xC3\xA4t"},
                {"best", "Best", "Beste"}};
   s.restart = true;
@@ -490,17 +494,18 @@ SettingsPage PortalPage() {
        "Das Portal-Men\xC3\xBC zeigt nur die Figuren, f\xC3\xBCr die du eine Figurendatei hast, in "
        "Dokumente\\Skylanders\\Figures (zum Beispiel Kopien deiner eigenen Figuren).\n"
        "Aus: jeder Skylander des Spiels."});
+  page.settings.push_back(skylanders::SharedProgressSetting());
   page.settings.push_back(
       {"portal_menu_ask_version", "Ask which version", "Nach der Version fragen",
        "For a Skylander with several versions (Series 2, LightCore and so on).\n"
        "On: the portal menu asks which one goes on.\n"
-       "Off: the one on the card goes on at once. That is the version you picked last, or else the highest series you have a "
-       "figure file for. Y (P on the keyboard) opens the list.",
+       "Off: the card shows one version, and that one goes on at once. Y (P or a right click) changes it to the next one, and "
+       "the card keeps it. Before that it is the highest series you have a figure file for.",
        "F\xC3\xBCr einen Skylander mit mehreren Versionen (Serie 2, LightCore und so weiter).\n"
        "An: Das Portal-Men\xC3\xBC fragt, welche aufs Portal soll.\n"
-       "Aus: Die Version auf der Karte kommt sofort drauf. Das ist die zuletzt gew\xC3\xA4hlte, sonst die "
-       "h\xC3\xB6" "chste Serie, f\xC3\xBCr die du eine Figurendatei hast. Y (P auf der Tastatur) \xC3\xB6" "ffnet "
-       "die Liste."});
+       "Aus: Die Karte zeigt eine Version, und die kommt sofort drauf. Y (P oder Rechtsklick) wechselt "
+       "zur n\xC3\xA4" "chsten, und die Karte beh\xC3\xA4lt sie. Vorher ist es die h\xC3\xB6" "chste Serie, f\xC3\xBCr die du eine "
+       "Figurendatei hast."});
   // No "later games' figures" row here: Imaginators is the last game, there are none.
   return page;
 }

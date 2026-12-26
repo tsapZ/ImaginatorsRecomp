@@ -16,6 +16,17 @@
 setjmp_address = 0x83753150
 longjmp_address = 0x836CEC60
 
+# 0x831FA340 is in the step of the game's own portal driver (sub_831FA320): fmuls f0,f1,f0 turns the seconds since the last
+# step (f1) into the microseconds all its waiting times count down with. Three commands without an answer in 0.3 s each and
+# it starts the portal over, every toy taken off ("Restarting command protocol." is the text beside it, which is how the
+# function was found). The driver has a thread of its own here, so only a stall is that long. The hook keeps one step at 50 ms or less, so
+# that a wait spans several frames and the answer is read before it ends (Core of Light #316, 8 FPS); shorter steps stay as
+# they are, and nothing but this driver reads the value. skylanders-portal: src/portal_rex/portal_driver_clock.cpp.
+[[midasm_hook]]
+address = 0x831FA340
+name = "PortalDriverClockHook"
+registers = ["f1"]
+
 # 0x8329E248 is in BinkOpen (Bink 2), right after it reads the 44-byte movie header into r1+112
 # (li r6,44; addi r5,r1,112; bctrl in sub_8329E078) and just before the signature compares
 # (lis r11,0x6632 / ori 0x424B, "KB2f" and later). Found in the generated code by the same shape as
@@ -107,8 +118,9 @@ name = "LevelScriptTimeHook"
 registers = ["r17"]
 
 # 0x82DFCDF8 is in the updaters' update sub_82DFCDC8, the first compare of the interval (f0) after the time since the
-# last call (f13) was stored. 0x82DFCE58 is the function's end. True only for the interval -30, which only the hook above
-# gives (to the wrecking ball's detector), and only until 1/30 s has gone by.
+# last call (f13) was stored. 0x82DFCE58 is the function's end. True only for the intervals -30 and -31, which only the hook
+# above gives: -30 (the wrecking ball's detector) until 1/30 s has gone by, -31 (hamster wheels, flipping platforms and more,
+# ImaginatorsRecomp #33) in the frames the console wouldn't have had.
 [[midasm_hook]]
 address = 0x82DFCDF8
 name = "WreckingBallWindowHook"
@@ -116,8 +128,8 @@ registers = ["f0", "f13"]
 jump_address_on_true = 0x82DFCE58
 
 # 0x82595978 stores the bits of a float constant (r5) in the script interpreter sub_82592EA0. Only the crane's and the
-# gallery's two marked factors each are changed, to the factor * 30 * the frame's time (CClock at [0x837E4980], its
-# _gameFrameTime at +0x20, set once at the start of every update by sub_828EF040); four compares for every other constant.
+# gallery's two marked factors each and the marked steps of level_script_time_table.h are changed, to the factor * 30 * the frame's time (CClock at [0x837E4980], its
+# _gameFrameTime at +0x20, set once at the start of every update by sub_828EF040); a few compares for every other constant.
 [[midasm_hook]]
 address = 0x82595978
 name = "ScriptFactorHook"

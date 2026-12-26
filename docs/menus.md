@@ -76,14 +76,15 @@ the figures on the emulated portal, A marks one to take off, Continue takes them
   unlock Nightmare mode (`nightmare_from_start`; SwapForceRecomp #74: the hardest
   difficulty without beating Kaos first, the save itself unchanged), achievements, quit and
   restart the game.
-- **Portal:** virtual / both / USB / none (`portal_mode`), open menu automatically, show show only my figures, the player menu (no figures from later games: there is no later game).
+- **Portal:** virtual / both / USB / none (`portal_mode`), open menu automatically, show only my figures, *Shared progress* (`portal_shared_progress`, off: all versions of a Skylander have the same level, gold and upgrades; while it is on, don't swap or sync the figure files by hand, restoring a backup in the menu or in Core of Light is safe), the player menu (no figures from later games: there is no later game).
 - **Controls:** the menu buttons, each with a few choices that don't clash, keyboard and mouse,
   which player the keyboard is; the info panel shows the buttons on the game's own controller
   picture.
 - **Extras:** unlock Nightmare mode (`nightmare_from_start`, off; the save isn't changed);
   older Skylanders at full strength (`older_skylanders_full_strength`, off; Core of Light #201: the
   game's 0.65 damage dealt and 1.5 damage taken for toys from the earlier games become the
-  Imaginators toys' 1.0; no cheat);
+  Imaginators toys' 1.0; no cheat). The portal menu says so once per start, when you pick an older
+  Skylander, and offers the switch (`older_skylanders_hint`, on; "don't show this again" turns it off);
   invincible (`cheat_no_health_loss`, off; a cheat: achievements don't
   unlock while it's on; the game's own god mode, only the players' Skylanders are spared);
   gong for everyone (`cheat_gong_for_everyone`, off; a cheat: any Skylander can ring the battle
