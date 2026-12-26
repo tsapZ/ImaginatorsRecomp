@@ -117,6 +117,17 @@ address = 0x82578A08
 name = "LevelScriptTimeHook"
 registers = ["r17"]
 
+# 0x82D654E0 is in the save of a toy, sub_82D65438: the call that empties 60 bytes of the figure's main area from the
+# nickname on (r3), Spyro's Adventure's 32 Heroic Challenges at +0x46 among them, which the game never writes again
+# (read there, and seen on a test figure, 2026-12-26). For a Skylander that can have them (r30 is the toy, its id at
+# +20) the hook empties the bytes without those four and goes on behind the call; for every other toy it returns false
+# and the game's own call runs.
+[[midasm_hook]]
+address = 0x82D654E0
+name = "KeepHeroicChallengesHook"
+registers = ["r3", "r5", "r30"]
+jump_address_on_true = 0x82D654E4
+
 # 0x82DFCDF8 is in the updaters' update sub_82DFCDC8, the first compare of the interval (f0) after the time since the
 # last call (f13) was stored. 0x82DFCE58 is the function's end. True only for the intervals -30 and -31, which only the hook
 # above gives: -30 (the wrecking ball's detector) until 1/30 s has gone by, -31 (hamster wheels, flipping platforms and more,
