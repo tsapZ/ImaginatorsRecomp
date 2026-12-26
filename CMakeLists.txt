@@ -78,6 +78,7 @@ set(IMAGINATORSRECOMP_SOURCES
     src/hooks/attribute_cheats_hook.cpp
     src/hooks/portrait_readback_hook.cpp
     src/hooks/photo_mode_hook.cpp
+    src/hooks/photo_walls_hook.cpp
     src/hooks/post_effects_hook.cpp
     src/hooks/scene_size_hook.cpp
     src/hooks/seller_hook.cpp
