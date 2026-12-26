@@ -77,6 +77,7 @@ set(IMAGINATORSRECOMP_SOURCES
     src/hooks/gong_cheat_hook.cpp
     src/hooks/attribute_cheats_hook.cpp
     src/hooks/portrait_readback_hook.cpp
+    src/hooks/photo_marks_hook.cpp
     src/hooks/photo_mode_hook.cpp
     src/hooks/photo_walls_hook.cpp
     src/hooks/post_effects_hook.cpp
