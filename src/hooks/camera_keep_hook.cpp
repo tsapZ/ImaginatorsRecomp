@@ -27,6 +27,7 @@
 // the blend that holds them is in one of the lists.
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <mutex>
@@ -66,6 +67,7 @@ struct Kept {
   uint32_t camera;
   uint32_t kind;
   uint32_t stopped_by = 0;  // the caller's address, 0: still wanted
+  bool by_scene = false;    // only a scene ended, see AllStopped
 };
 
 std::mutex g_mutex;
@@ -83,9 +85,18 @@ std::string Name(const uint8_t* base, uint32_t camera) {
                      LoadFloat(base, camera + kTurn + 8));
 }
 
-// Some scripts ask for the same thing every frame: a line is written once until another one comes.
-void Say(std::string line) {
+// Some scripts ask for the same thing every frame: a line is written once until another one comes, and at most 60 a minute.
+// The lines a report is read for (`always`) are written in any case. Called with g_mutex held.
+void Say(std::string line, bool always = false) {
+  using Clock = std::chrono::steady_clock;
+  static Clock::time_point minute;
+  static int written = 0;
   if (line == g_last_line) return;
+  if (const auto now = Clock::now(); now - minute > std::chrono::minutes(1)) {
+    minute = now;
+    written = 0;
+  }
+  if (++written > 60 && !always) return;
   REXLOG_INFO("Camera: {}", line);
   g_last_line = std::move(line);
 }
@@ -106,16 +117,23 @@ std::vector<Kept> Copies(const uint8_t* base, uint32_t state) {
   return kept;
 }
 
-void Stopped(uint32_t camera, uint32_t kinds, uint32_t caller) {
-  for (auto& [state, kept] : g_kept)
-    for (Kept& one : kept)
-      if (!one.stopped_by && (camera ? one.camera == camera : (one.kind & kinds) != 0)) one.stopped_by = caller;
+void Stopped(uint32_t camera, uint32_t kinds, uint32_t caller, bool by_scene) {
+  for (auto& [state, kept] : g_kept) {
+    for (Kept& one : kept) {
+      if (camera ? one.camera != camera : !(one.kind & kinds)) continue;
+      if (one.stopped_by && (by_scene || !one.by_scene)) continue;
+      one.stopped_by = caller;
+      one.by_scene = by_scene;
+    }
+  }
 }
 
-void AllStopped(uint32_t kinds, uint32_t caller, const char* who) {
+// A scene that ends takes everybody's cameras, also those that are still wanted, and the change of a Skylander can end a
+// scene itself (sub_82A50640). So that is only written down, the setting leaves those cameras alone.
+void AllStopped(uint32_t kinds, uint32_t caller, bool by_scene) {
   std::lock_guard lock(g_mutex);
-  Say(fmt::format("{} stops all cameras of kind {} (from {:08X})", who, kinds, caller));
-  Stopped(0, kinds, caller);
+  Say(fmt::format("{} stops all cameras of kind {} (from {:08X})", by_scene ? "a scene" : "a script", kinds, caller));
+  Stopped(0, kinds, caller, by_scene);
 }
 
 }  // namespace
@@ -126,7 +144,7 @@ REX_HOOK_RAW(sub_82F22AB8) {
     Say(fmt::format("start {}, kind {} (from {:08X})", Name(base, camera), ctx.r8.u32, uint32_t(ctx.lr)));
     for (auto& [state, kept] : g_kept)  // wanted again
       for (Kept& one : kept)
-        if (one.camera == camera) one.stopped_by = 0;
+        if (one.camera == camera) one = {camera, one.kind};
   }
   __imp__sub_82F22AB8(ctx, base);
 }
@@ -135,23 +153,23 @@ REX_HOOK_RAW(sub_82F22B68) {
   if (const uint32_t camera = ctx.r4.u32) {
     std::lock_guard lock(g_mutex);
     Say(fmt::format("stop {:08X} (from {:08X})", camera, uint32_t(ctx.lr)));
-    Stopped(camera, 0, uint32_t(ctx.lr));
+    Stopped(camera, 0, uint32_t(ctx.lr), false);
   }
   __imp__sub_82F22B68(ctx, base);
 }
 
 REX_HOOK_RAW(sub_82F48568) {
-  AllStopped(ctx.r5.u32, uint32_t(ctx.lr), "a scene");
+  AllStopped(ctx.r5.u32, uint32_t(ctx.lr), true);
   __imp__sub_82F48568(ctx, base);
 }
 
 REX_HOOK_RAW(sub_82D20788) {
-  AllStopped(kScript, uint32_t(ctx.lr), "a script");
+  AllStopped(kScript, uint32_t(ctx.lr), false);
   __imp__sub_82D20788(ctx, base);
 }
 
 REX_HOOK_RAW(sub_82D207E8) {
-  AllStopped(kScript, uint32_t(ctx.lr), "a script");
+  AllStopped(kScript, uint32_t(ctx.lr), false);
   __imp__sub_82D207E8(ctx, base);
 }
 
@@ -165,7 +183,7 @@ REX_HOOK_RAW(sub_82F22CF8) {
   if (const auto before = g_kept.find(state); before != g_kept.end())
     for (Kept& one : kept)
       for (const Kept& old : before->second)
-        if (old.camera == one.camera && old.stopped_by) one.stopped_by = old.stopped_by;
+        if (old.camera == one.camera && old.stopped_by) one = old;
   if (!kept.empty()) Say(fmt::format("{} kept in {:08X} (from {:08X})", kept.size(), state, caller));
   g_kept[state] = std::move(kept);
 }
@@ -181,15 +199,17 @@ REX_HOOK_RAW(sub_82F4EDF8) {
         const bool there = std::any_of(now.begin(), now.end(), [&](const Kept& copy) { return copy.camera == one.camera; });
         if (!one.stopped_by || !there) continue;
         // The line to look for in a report: without the setting this camera now stays.
-        Say(fmt::format("{} comes back though it was stopped (from {:08X}) while it was kept in {:08X}{}", Name(base, one.camera),
-                        one.stopped_by, state, REXCVAR_GET(camera_give_back) ? ": taken out" : ""));
-        gone.push_back(one.camera);
+        const bool take_out = REXCVAR_GET(camera_give_back) && !one.by_scene;
+        Say(fmt::format("{} comes back though {} stopped it (from {:08X}) while it was kept in {:08X}{}", Name(base, one.camera),
+                        one.by_scene ? "a scene's end" : "a script", one.stopped_by, state, take_out ? ": taken out" : ""),
+            true);
+        if (take_out) gone.push_back(one.camera);
       }
       g_kept.erase(it);
     }
     if (!now.empty()) Say(fmt::format("{} put back from {:08X} (from {:08X})", now.size(), state, uint32_t(ctx.lr)));
   }
-  if (!gone.empty() && REXCVAR_GET(camera_give_back)) {
+  if (!gone.empty()) {
     const PPCContext saved = ctx;
     ctx.r1.u64 = saved.r1.u64 - 1024;
     for (const uint32_t camera : gone) {
