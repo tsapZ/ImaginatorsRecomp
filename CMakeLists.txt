@@ -66,6 +66,7 @@ set(IMAGINATORSRECOMP_SOURCES
     src/game/level_names.cpp
     src/game/toy_images.cpp
     src/game/toy_upgrades.cpp
+    src/hooks/camera_keep_hook.cpp
     src/hooks/difficulty_hook.cpp
     src/hooks/figure_intro_hook.cpp
     src/hooks/frame_rate_hook.cpp
