@@ -79,15 +79,14 @@ constexpr size_t kFinishedField = 2;
 // The same state's _storyModeLevelCompletions, how often the level was finished: a run on a save that has the level already
 // gets its reward too. Seen in the owner's saves: 1 in every finished level, 2 in the ones finished twice.
 constexpr size_t kCountField = 17;
-// The story levels the run spreads the locked Skylanders over (the zones' last path part).
+// The story levels the run spreads the locked Skylanders over (the zones' last path part). Without the two adventure packs,
+// level_507 Gryphon Park Observatory and level_512 Enchanted Elven Forest: who doesn't have them would never finish the list.
 const std::vector<std::string> kStoryLevels = {
-    "level_500", "level_501", "level_502", "level_503", "level_504", "level_505", "level_506", "level_507",
-    "level_508", "level_509", "level_510", "level_512",
+    "level_500", "level_501", "level_502", "level_503", "level_504", "level_505", "level_506", "level_508", "level_509", "level_510",
 };
-// Zones that count when finished but aren't in that list: the final boss is a zone of
-// its own, and whether it is finished apart from level_512 isn't known; a listed level that never
-// finishes would keep Skylanders locked at the end.
-const std::vector<std::string> kAlsoLevels = {"finalbossbattle"};
+// Zones that count when finished but aren't in that list: the packs, and the final boss, a zone of its own of which it isn't
+// known whether the game ever marks it finished; a listed level that never finishes would keep Skylanders locked at the end.
+const std::vector<std::string> kAlsoLevels = {"level_507", "level_512", "finalbossbattle"};
 
 std::filesystem::path g_user_data;  // set before the game runs
 
