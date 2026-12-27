@@ -1,6 +1,6 @@
 // The run's shop in the game's own dialogue window (Core of Light #284). The disc has no shop menu (the store of this game was
 // online), so the shop character offers one Skylander after the other in the window the game asks its questions in: the name as
-// the title, what it is and the coins as the text, "Buy" and "Next one" as the answers; B leaves. Nothing of it reaches the
+// the title, what it is and the Light Shards as the text, "Buy" and "Next one" as the answers; B leaves. Nothing of it reaches the
 // figure or the save.
 //
 // The window, read in the recompiled code (2026-12-25). The scripts' functions of CGuiNodes stand in two tables the program
@@ -32,6 +32,7 @@
 
 #include "portal/figure_info.h"
 #include "portal/run_logic.h"
+#include "portal/run_way_text.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/menu_parts.h"
 #include "portal_rex/run_rules.h"
@@ -138,25 +139,23 @@ void LetGo(PPCContext& ctx, uint8_t* base) {
 }
 
 void Open(PPCContext& ctx, uint8_t* base) {
-  const std::string coins = std::to_string(run::CurrentChoices().coins);
-  const std::string price = std::to_string(skylanders::portal::run::kShopPrice);
+  namespace way = skylanders::run_way_text;
+  const uint32_t coins = run::CurrentChoices().coins;
+  const bool german = skylanders::menu_draw::GermanText();
   std::string text[kTexts];
   if (g_page == Page::kWare) {
     const Ware& ware = g_wares[g_ware];
     text[0] = ware.name;
-    text[1] = With(With(Say("%e Skylander. Joins your run for %c coins.",
-                            "Element %e. Schlie\xC3\x9Ft sich f\xC3\xBCr %c M\xC3\xBCnzen deinem Durchlauf an."),
-                        "%e", ware.element),
-                   "%c", price);
+    text[1] = way::WareText(ware.element, skylanders::portal::run::kShopPrice, german);
     text[1] += "\n";
-    text[1] += With(g_too_little ? Say("That's not enough, you only have %c.", "Das reicht nicht, du hast nur %c.")
-                                 : Say("You have %c coins.", "Du hast %c M\xC3\xBCnzen."),
-                    "%c", coins);
+    text[1] += g_too_little ? With(Say("That's not enough, you only have %c.", "Das reicht nicht, du hast nur %c."), "%c",
+                                   way::ShardsWord(coins, german))
+                            : way::ShardsText(coins, german);
     text[2] = Say("Buy", "Kaufen");
     text[3] = g_wares.size() > 1 ? Say("Next one", "N\xC3\xA4" "chster") : Say("No, thanks", "Nein, danke");
   } else if (g_page == Page::kDone) {
     text[0] = With(Say("%n joins your run!", "%n ist jetzt dabei!"), "%n", g_joined);
-    text[1] = With(Say("You have %c coins left.", "Du hast noch %c M\xC3\xBCnzen."), "%c", coins);
+    text[1] = way::ShardsLeftText(coins, german);
     if (!g_wares.empty()) {
       text[2] = Say("Who else is there?", "Wer ist noch da?");
       text[3] = Say("That's all", "Das war's");
