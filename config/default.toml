@@ -146,45 +146,27 @@ address = 0x82595978
 name = "ScriptFactorHook"
 registers = ["r5"]
 
-# 0x8360ADE8 is the start of sub_8360ADE0 (its registers are saved, nothing else is done yet), Havok's function for how
-# far a body can get in one physics step: r3 = the body, r4 = its motion (+0x40 its velocity), r6 = the step (+0x20 its
-# seconds). Found 2026-12-24 from a trigger's event back: sub_834A30A0 reports the trigger as entered when the pair gets a
-# manifold, sub_83619FE8 makes it when the gap is below both bodies' look-ahead distance (body +0x3C, the engine's own
-# setting) + the way of this one step, and this function puts that distance into the body's reach at the end of a step.
-# src/hooks/duck_gallery_hook.cpp raises it there for the duck gallery's shots above 30 FPS (Core of Light #192), so that
-# their pairs are looked at early enough; the hook below decides. Safe:
-# only in Level_500, only for a body at a shot's speed (2400 to 3600 units a second) inside the gallery's box, and never
-# lower than it was; the function's own registers and results stay as they are for all others.
+# 0x8360AE50 is in sub_8360ADE0, Havok's function for how far a body can get in one physics step: r3 = the body, v60 = its
+# velocity (its motion +0x40), v54 = the step's seconds (the step +0x20), loaded by the instruction before and not used yet.
+# Found 2026-12-24 from a trigger's event back: sub_834A30A0 reports the trigger as entered when the pair gets a manifold,
+# sub_83619FE8 makes one when the gap is not larger than what both bodies can move in a step (their +0x76), and that is this
+# function's result, as is the box around the body that sub_834BC410 compares before. src/hooks/duck_gallery_hook.cpp
+# (DuckGalleryStepHook) counts the step as 1/30 s for the duck gallery's shots above 30 FPS (Core of Light #192). Safe: only in
+# Level_500, only for a body at a shot's speed (2400 to 3600 units a second) inside the gallery's box; it only says what is
+# looked at, the body moves elsewhere; at 30 FPS nothing changes.
 [[midasm_hook]]
-address = 0x8360ADE8
-name = "DuckGalleryReachHook"
-registers = ["r3", "r4", "r6"]
+address = 0x8360AE50
+name = "DuckGalleryStepHook"
+registers = ["r3", "v54", "v60"]
 
-# 0x8361C0C4 is in that pair test, sub_83619FE8, just after the two bodies' look-ahead distances (body +0x3C) were added
-# up in f12 and before the sum is stored and compared with the gap: r10 and r24 = the bodies' records (+0 the body, +8 its
-# motion), r3 = what all pairs share (+0xC the step), v121 = the direction between the nearest points. Found 2026-12-24 by
-# reading the function back from where it adds the way of one step (0x8361C23C). The hook (DuckGalleryPairHook in
-# src/hooks/duck_gallery_hook.cpp) takes the raised look-ahead out of the sum again and adds the part of a 30 FPS step this
-# one is short of, along that direction. Safe: only f12, only for a pair with a shot the hook above raised, so only in
-# Level_500's gallery above 30 FPS; the branch before it leaves the block to pairs with a trigger.
+# 0x8361BFE8 is in sub_83619FE8, Havok's test of two shapes, where it has found the gap (loc_8361BFE4; only a pair that touches already can skip it):
+# r30 = how it ended, 5 and more: too far apart. Found 2026-12-27, reading on from there: 0x8361EA60 notes how far, everything
+# else goes on to the manifold. DuckGalleryTestHook writes the gallery's shots to the log, with log_duck_gallery on: gap and
+# reach have to be the same at any frame rate (Core of Light #192). Safe: it changes no register.
 [[midasm_hook]]
-address = 0x8361C0C4
-name = "DuckGalleryPairHook"
-registers = ["r3", "r10", "r24", "f12", "v121"]
-
-# 0x8361C0E4 and 0x8361C248 are the same test's two answers, both a vcmpgtfp128. of the gap between the two shapes (v61): first
-# against how far apart they may be anyway (v62), then with the way of this step added (v46). Found 2026-12-27 by reading on from
-# the hook above. DuckGalleryNearHook and DuckGalleryCountHook only write them to the log, with log_duck_gallery on: a shot has to
-# be counted from 33.3 ms before it arrives, at any frame rate (Core of Light #192). Safe: they change no register.
-[[midasm_hook]]
-address = 0x8361C0E4
-name = "DuckGalleryNearHook"
-registers = ["v61", "v62"]
-
-[[midasm_hook]]
-address = 0x8361C248
-name = "DuckGalleryCountHook"
-registers = ["v61", "v46"]
+address = 0x8361BFE8
+name = "DuckGalleryTestHook"
+registers = ["r1", "r30"]
 
 # 0x834A3154 is in sub_834A30A0, past its checks for pairs that tell nobody, where Havok reports a body as inside a trigger:
 # r6 and r7 = the two bodies' records (+0 the body, read at the function's start). DuckGalleryEnteredHook writes it to the log
