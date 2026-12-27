@@ -33,6 +33,7 @@
 #include "portal/figure_info.h"
 #include "portal/run_logic.h"
 #include "portal/run_way_text.h"
+#include "portal/texts.h"
 #include "portal_rex/menu_draw.h"
 #include "portal_rex/menu_parts.h"
 #include "portal_rex/run_rules.h"
@@ -105,7 +106,9 @@ class Calls {
   const PPCContext saved_;
 };
 
-const char* Say(const char* en, const char* de) { return skylanders::menu_draw::GermanText() ? de : en; }
+const char* Tr(const char* en, const char* de) {
+  return skylanders::texts::Pick(skylanders::menu_draw::GermanText(), en, de);
+}
 
 std::string With(std::string line, std::string_view what, std::string_view by) {
   if (const size_t at = line.find(what); at != line.npos) line.replace(at, what.size(), by);
@@ -148,21 +151,21 @@ void Open(PPCContext& ctx, uint8_t* base) {
     text[0] = ware.name;
     text[1] = way::WareText(ware.element, skylanders::portal::run::kShopPrice, german);
     text[1] += "\n";
-    text[1] += g_too_little ? With(Say("That's not enough, you only have %c.", "Das reicht nicht, du hast nur %c."), "%c",
+    text[1] += g_too_little ? With(Tr("That's not enough, you only have %c.", "Das reicht nicht, du hast nur %c."), "%c",
                                    way::ShardsWord(coins, german))
                             : way::ShardsText(coins, german);
-    text[2] = Say("Buy", "Kaufen");
-    text[3] = g_wares.size() > 1 ? Say("Next one", "N\xC3\xA4" "chster") : Say("No, thanks", "Nein, danke");
+    text[2] = Tr("Buy", "Kaufen");
+    text[3] = g_wares.size() > 1 ? Tr("Next one", "N\xC3\xA4" "chster") : Tr("No, thanks", "Nein, danke");
   } else if (g_page == Page::kDone) {
-    text[0] = With(Say("%n joins your run!", "%n ist jetzt dabei!"), "%n", g_joined);
+    text[0] = With(Tr("%n joins your run!", "%n ist jetzt dabei!"), "%n", g_joined);
     text[1] = way::ShardsLeftText(coins, german);
     if (!g_wares.empty()) {
-      text[2] = Say("Who else is there?", "Wer ist noch da?");
-      text[3] = Say("That's all", "Das war's");
+      text[2] = Tr("Who else is there?", "Wer ist noch da?");
+      text[3] = Tr("That's all", "Das war's");
     }
   } else {
-    text[0] = Say("Sold out", "Ausverkauft");
-    text[1] = Say("Everybody I had is already with you.", "Alle, die ich hatte, sind schon bei dir.");
+    text[0] = Tr("Sold out", "Ausverkauft");
+    text[1] = Tr("Everybody I had is already with you.", "Alle, die ich hatte, sind schon bei dir.");
   }
   g_too_little = false;
   LetGo(ctx, base);
@@ -170,6 +173,7 @@ void Open(PPCContext& ctx, uint8_t* base) {
   uint32_t at[kTexts];
   for (uint32_t k = 0; k < kTexts; ++k) {
     at[k] = g_memory + 16 + k * kLine;
+    text[k] = skylanders::texts::PlainSpaces(std::move(text[k]));
     std::memset(base + at[k], 0, kLine);
     std::memcpy(base + at[k], text[k].data(), std::min<size_t>(text[k].size(), kLine - 1));
   }
