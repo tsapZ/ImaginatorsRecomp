@@ -30,6 +30,13 @@
 // else changes: the gem that is collected, saved and shown again later is the found one. (A copied pointer lives on: the
 // other tracker stays loaded as long as the game runs, and the game counts its own references when it copies one.)
 //
+// The preview after the message. The same behaviour (its tracker's handle at +0x160) hears the player's answer in sub_83173418
+// (r3 the behaviour, r4 the event). For a Soul Gem it asks "Would you like to preview <toy>?" when the tracker has a film
+// (_movieName, +0xC0) and closes the page when it has none; sub_831718A8 (r3 the behaviour), called by the answer's delegate
+// sub_83173100, starts the film and its spoken line (+0xB8), and sub_8315C8C0 (the same r3) speaks that line. Every Sensei's
+// tracker names a film of its own and all of them are on the disc, so in these three calls the toy, the line and the film are the
+// joining one's as well. Who joins with a gem of an older game has no film: the game itself then asks nothing.
+//
 // The trackers: CMetaGameFramework at 0x837E8C68, +0x20 its CCollectibleTrackerSystem (the class list's fields; read that
 // way in 190 places), +0x0C a list per type (12 bytes: count, room, the items' pointers), the tracker's own type at its +8.
 // 194 Soul Gems, this game's at 153 to 193 (where_hook.cpp SoulGemAt), the older games' before them. Whose an older one is
@@ -67,6 +74,9 @@
 extern "C" void __imp__sub_8269ADB8(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void __imp__sub_82689900(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void __imp__sub_831698C8(PPCContext& __restrict ctx, uint8_t* base);
+extern "C" void __imp__sub_83173418(PPCContext& __restrict ctx, uint8_t* base);
+extern "C" void __imp__sub_831718A8(PPCContext& __restrict ctx, uint8_t* base);
+extern "C" void __imp__sub_8315C8C0(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void sub_82610798(PPCContext& __restrict ctx, uint8_t* base);
 
 namespace {
@@ -99,21 +109,23 @@ constexpr std::array<uint8_t, 3> kPlate = {33, 40, 74};
 constexpr uint32_t kGemTracker = 0x8204FC38;  // vtable
 constexpr uint32_t kFramework = 0x837E8C68;   // the pointer to the CMetaGameFramework
 constexpr uint32_t kMessageTracker = 0x80;    // in the message's data
+constexpr uint32_t kBehaviorTracker = 0x160;  // the handle in the message's behaviour, in both builds
 constexpr uint32_t kUnresolved = 0x30000000;  // a handle that has no object at +0x14 (yet)
 
 // The tracker's fields: its type, its toy's data, and all the message shows. The title update's exe has a smaller
 // tracker, with the type 4 bytes further on and the others 0x40 bytes before (sub_831698C8 beside the update's 8316B418,
-// 2026-12-24: the same code but for these offsets), and the address map moves addresses only, so they are picked per
-// build.
+// 2026-12-24: the same code but for these offsets; the preview's three functions the same, 2026-12-27), and the address map
+// moves addresses only, so they are picked per build.
 struct TrackerFields {
   uint32_t type;
   uint32_t toy;
   std::array<uint32_t, 7> shown;
+  std::array<uint32_t, 3> preview;  // the film's spoken line, the toy, the film
 };
 const TrackerFields& Fields() {
   static const TrackerFields fields = skylanders::xex::OwnTitleUpdate(SKYLANDERS_XEX_SHA256).empty()
-                                          ? TrackerFields{0x08, 0xBC, {0x90, 0x94, 0x98, 0x9C, 0xB0, 0xB4, 0xBC}}
-                                          : TrackerFields{0x0C, 0x7C, {0x50, 0x54, 0x58, 0x5C, 0x70, 0x74, 0x7C}};
+                                          ? TrackerFields{0x08, 0xBC, {0x90, 0x94, 0x98, 0x9C, 0xB0, 0xB4, 0xBC}, {0xB8, 0xBC, 0xC0}}
+                                          : TrackerFields{0x0C, 0x7C, {0x50, 0x54, 0x58, 0x5C, 0x70, 0x74, 0x7C}, {0x78, 0x7C, 0x80}};
   return fields;
 }
 
@@ -124,6 +136,47 @@ void PutWord(uint8_t* base, uint32_t address, uint32_t value) {
   rex::memory::store_and_swap<uint32_t>(base + address, value);
 }
 bool GuestPointer(uint32_t v) { return v >= 0x40000000 && v < 0xC0000000 && !(v & 3); }
+
+// The found tracker's fields are the joiner's as long as this lives.
+template <size_t N>
+class Lent {
+ public:
+  Lent(uint8_t* base, uint32_t found, uint32_t joiner, const std::array<uint32_t, N>& fields)
+      : base_(base), found_(found), fields_(fields) {
+    for (size_t i = 0; i < N; ++i) {
+      own_[i] = Word(base, found + fields[i]);
+      PutWord(base, found + fields[i], Word(base, joiner + fields[i]));
+    }
+  }
+  ~Lent() {
+    for (size_t i = 0; i < N; ++i) PutWord(base_, found_ + fields_[i], own_[i]);
+  }
+  Lent(const Lent&) = delete;
+  Lent& operator=(const Lent&) = delete;
+
+ private:
+  uint8_t* base_;
+  uint32_t found_;
+  const std::array<uint32_t, N>& fields_;
+  std::array<uint32_t, N> own_;
+};
+
+// The last message's trackers, 0: the game's own message. On the game's thread.
+struct Named {
+  uint32_t found = 0, joiner = 0;
+} g_named;
+
+// One of the preview's functions, with the names of the message before it.
+void Preview(PPCFunc* function, PPCContext& ctx, uint8_t* base) {
+  if (g_named.joiner && skylanders::run::GemsAreRandom()) {
+    const uint32_t handle = Word(base, ctx.r3.u32 + kBehaviorTracker);
+    if (GuestPointer(handle) && !(Word(base, handle) & kUnresolved) && Word(base, handle + 0x14) == g_named.found) {
+      const Lent lent(base, g_named.found, g_named.joiner, Fields().preview);
+      return function(ctx, base);
+    }
+  }
+  function(ctx, base);
+}
 
 void LoadQuestionMark(const std::filesystem::path& rom) {
   namespace alchemy = skylanders::alchemy;
@@ -279,16 +332,16 @@ REX_HOOK_RAW(sub_831698C8) {
     found = GuestPointer(data) ? Word(base, data + kMessageTracker) : 0;
     if (GuestPointer(found) && Word(base, found) == kGemTracker) joiner = JoinerTracker(base, found);
   }
+  g_named = {joiner ? found : 0, joiner};
   if (!joiner) {
     __imp__sub_831698C8(ctx, base);
     return;
   }
-  const auto& shown = Fields().shown;
-  std::array<uint32_t, 7> own;
-  for (size_t i = 0; i < shown.size(); ++i) {
-    own[i] = Word(base, found + shown[i]);
-    PutWord(base, found + shown[i], Word(base, joiner + shown[i]));
-  }
+  const Lent lent(base, found, joiner, Fields().shown);
   __imp__sub_831698C8(ctx, base);
-  for (size_t i = 0; i < shown.size(); ++i) PutWord(base, found + shown[i], own[i]);
 }
+
+// The answer to the message (and the question after it), the film's start, its spoken line.
+REX_HOOK_RAW(sub_83173418) { Preview(__imp__sub_83173418, ctx, base); }
+REX_HOOK_RAW(sub_831718A8) { Preview(__imp__sub_831718A8, ctx, base); }
+REX_HOOK_RAW(sub_8315C8C0) { Preview(__imp__sub_8315C8C0, ctx, base); }
