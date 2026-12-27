@@ -172,6 +172,28 @@ address = 0x8361C0C4
 name = "DuckGalleryPairHook"
 registers = ["r3", "r10", "r24", "f12", "v121"]
 
+# 0x8361C0E4 and 0x8361C248 are the same test's two answers, both a vcmpgtfp128. of the gap between the two shapes (v61): first
+# against how far apart they may be anyway (v62), then with the way of this step added (v46). Found 2026-12-27 by reading on from
+# the hook above. DuckGalleryNearHook and DuckGalleryCountHook only write them to the log, with log_duck_gallery on: a shot has to
+# be counted from 33.3 ms before it arrives, at any frame rate (Core of Light #192). Safe: they change no register.
+[[midasm_hook]]
+address = 0x8361C0E4
+name = "DuckGalleryNearHook"
+registers = ["v61", "v62"]
+
+[[midasm_hook]]
+address = 0x8361C248
+name = "DuckGalleryCountHook"
+registers = ["v61", "v46"]
+
+# 0x834A3154 is in sub_834A30A0, past its checks for pairs that tell nobody, where Havok reports a body as inside a trigger:
+# r6 and r7 = the two bodies' records (+0 the body, read at the function's start). DuckGalleryEnteredHook writes it to the log
+# for the gallery's shots, with log_duck_gallery on. Safe: it changes no register.
+[[midasm_hook]]
+address = 0x834A3154
+name = "DuckGalleryEnteredHook"
+registers = ["r6", "r7"]
+
 # 0x8287A750 queues a D3D swap (the D3D library's code, found by Swap Force's instructions, 38 of
 # its first 40 the same); r3 is the swap word, bits 8-11 the presentation interval (2 = 30 FPS
 # here: 30.0 FPS with frame_rate_limit 60, 72.0 with 144). src/hooks/frame_rate_hook.cpp can

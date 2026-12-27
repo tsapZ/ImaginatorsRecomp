@@ -23,11 +23,13 @@
 // body that no longer goes at a shot's speed gets its own value back.
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <mutex>
+#include <utility>
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
@@ -40,6 +42,8 @@
 // Off only to compare (Core of Light #192).
 REXCVAR_DEFINE_BOOL(duck_gallery_reach, true, "Graphics",
                     "Golden Arcade's duck gallery: above 30 FPS the shots hit as far around as at 30");
+// For test runs: what the physics' own test says about each shot and target. Read by the frame rate's hook, once a frame.
+REXCVAR_DEFINE_BOOL(log_duck_gallery, false, "Debug", "Log how far the duck gallery's shots are from each target they come near");
 
 namespace imaginatorsrecomp {
 bool DuckGalleryAimInTime();  // level_script_time_hook.cpp
@@ -60,6 +64,7 @@ constexpr uint32_t kBodyPlace = 0x30, kBodyLookAhead = 0x3C, kMotionVelocity = 0
 constexpr uint32_t kPairBody = 0x0, kPairMotion = 0x8, kSharedStep = 0xC;
 
 std::atomic<bool> g_open{false};
+std::atomic<bool> g_log{false};  // log_duck_gallery, and the gallery's level is open
 
 // The last bodies that got the longer look-ahead, with their own. A shot lives for a third of a second and there are two
 // or three at a time, so an entry is long out of use when the ring comes back to it.
@@ -105,10 +110,64 @@ bool RaisedBy(uint32_t body, float has, float* by) {
   return false;
 }
 
+// log_duck_gallery. The pair that is tested now, from DuckGalleryPairHook to the test's two answers further down in the same
+// call; shot 0: none of the two is one. closing: the speed they come together with. own: how far apart they may be anyway.
+struct Tested {
+  uint32_t shot = 0, target = 0;
+  float closing = 0.0f, added = 0.0f, own = 0.0f, seconds = 0.0f;
+};
+thread_local Tested t_tested;
+
+// A number for the shot this body is: the same place in memory serves many, but never two within a fifth of a second.
+int ShotNumber(uint32_t body, bool add) {
+  using Clock = std::chrono::steady_clock;
+  struct Shot {
+    uint32_t body = 0;
+    int number = 0;
+    Clock::time_point seen;
+  };
+  static std::mutex mutex;
+  static Shot shots[16];
+  static int count = 0;
+  std::lock_guard lock(mutex);
+  const auto now = Clock::now();
+  Shot* oldest = &shots[0];
+  for (Shot& shot : shots) {
+    if (shot.body == body && now - shot.seen < std::chrono::milliseconds(200)) {
+      if (add) shot.seen = now;
+      return shot.number;
+    }
+    if (shot.seen < oldest->seen) oldest = &shot;
+  }
+  if (!add) return 0;
+  *oldest = {body, ++count, now};
+  return count;
+}
+
+// "needs" is the time the shot takes over the rest of the gap at that speed. The console counts a target as touched up to
+// 33.3 ms before, so in the log every "touched" has to stand below that and every "not yet" above it, at any frame rate.
+void LogTest(const Tested& pair, float gap, bool touched) {
+  if (!(pair.closing > kSlowest * 0.05f)) return;  // it passes by: no time to give
+  const float needs = (gap - pair.own) / pair.closing;
+  if (needs > 0.1f) return;
+  REXLOG_INFO("Duck shot {} at {:08X}: needs {:.2f} ms, {} (step {:.2f} ms, gap {:.0f} units)", ShotNumber(pair.shot, true),
+              pair.target, needs * 1000.0f, touched ? "touched" : "not yet", pair.seconds * 1000.0f, gap / kUnit);
+}
+
+// Whether a body goes at a shot's speed inside the gallery.
+bool IsShot(const uint8_t* body, const uint8_t* velocity) {
+  const float x = LoadFloat(velocity), y = LoadFloat(velocity + 4), z = LoadFloat(velocity + 8);
+  const float square = x * x + y * y + z * z;
+  if (!(square > kSlowest * kSlowest && square < kFastest * kFastest)) return false;
+  const float at_x = LoadFloat(body + kBodyPlace), at_y = LoadFloat(body + kBodyPlace + 4);
+  return at_x > kX0 && at_x < kX1 && at_y > kY0 && at_y < kY1;
+}
+
 }  // namespace
 
 void DuckGalleryLevel(bool open) {
   g_open.store(open && REXCVAR_GET(duck_gallery_reach), std::memory_order_relaxed);
+  g_log.store(open && REXCVAR_GET(log_duck_gallery), std::memory_order_relaxed);
 }
 
 bool DuckGalleryInTime() { return REXCVAR_GET(duck_gallery_reach) && DuckGalleryAimInTime(); }
@@ -173,22 +232,65 @@ void DuckGalleryReachHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r6) {
 // flag.
 void DuckGalleryPairHook(PPCRegister& r3, PPCRegister& r10, PPCRegister& r24, PPCRegister& f12, PPCVRegister& v121) {
   using namespace imaginatorsrecomp;
-  if (!g_open.load(std::memory_order_relaxed)) return;
+  const bool log = g_log.load(std::memory_order_relaxed);
+  if (!log && !g_open.load(std::memory_order_relaxed)) return;
   auto* memory = rex::system::kernel_state()->memory();
   const auto at = [memory](uint32_t address) { return memory->TranslateVirtual<const uint8_t*>(address); };
   const uint8_t *one = at(r10.u32), *two = at(r24.u32);
   const uint32_t body_one = LoadAddress(one + kPairBody), body_two = LoadAddress(two + kPairBody);
-  float raised = 0.0f;
-  if (!RaisedBy(body_one, LoadFloat(at(body_one + kBodyLookAhead)), &raised) &&
-      !RaisedBy(body_two, LoadFloat(at(body_two + kBodyLookAhead)), &raised)) {
-    return;
+  const float seconds = LoadFloat(at(LoadAddress(at(r3.u32 + kSharedStep)) + kStepSeconds));
+  if (log) {
+    const bool first = IsShot(at(body_one), at(LoadAddress(one + kPairMotion) + kMotionVelocity));
+    const bool second = !first && IsShot(at(body_two), at(LoadAddress(two + kPairMotion) + kMotionVelocity));
+    t_tested = {first ? body_one : second ? body_two : 0, first ? body_two : body_one};
   }
-  const float missing = kConsoleStep - LoadFloat(at(LoadAddress(at(r3.u32 + kSharedStep)) + kStepSeconds));
+  float raised = 0.0f;
+  const bool longer = g_open.load(std::memory_order_relaxed) &&
+                      (RaisedBy(body_one, LoadFloat(at(body_one + kBodyLookAhead)), &raised) ||
+                       RaisedBy(body_two, LoadFloat(at(body_two + kBodyLookAhead)), &raised));
+  if (!longer && !(log && t_tested.shot)) return;
+  const float missing = kConsoleStep - seconds;
   const uint8_t* speed_one = at(LoadAddress(one + kPairMotion) + kMotionVelocity);
   const uint8_t* speed_two = at(LoadAddress(two + kPairMotion) + kMotionVelocity);
   float closing = 0.0f;
   for (int i = 0; i < 3; ++i) {  // a vector register holds x last
     closing += (LoadFloat(speed_two + 4 * i) - LoadFloat(speed_one + 4 * i)) * v121.f32[3 - i];
   }
-  f12.f64 = double(float(f12.f64) - raised + (closing > 0.0f && missing > 0.0f ? closing * missing : 0.0f));
+  const float added = longer && closing > 0.0f && missing > 0.0f ? closing * missing : 0.0f;
+  if (longer) f12.f64 = double(float(f12.f64) - raised + added);
+  if (log) {
+    t_tested.closing = closing;
+    t_tested.added = added;
+    t_tested.seconds = seconds;
+  }
+}
+
+// log_duck_gallery, further down in the same test, at its first answer: v61, the gap, against v62, how far apart the two may be
+// without looking at their speed (with what the hook above added). Not larger: they touch. Changes nothing.
+void DuckGalleryNearHook(PPCVRegister& v61, PPCVRegister& v62) {
+  using namespace imaginatorsrecomp;
+  if (!g_log.load(std::memory_order_relaxed) || !t_tested.shot) return;
+  t_tested.own = v62.f32[3] - t_tested.added;
+  if (v61.f32[3] <= v62.f32[3]) LogTest(std::exchange(t_tested, {}), v61.f32[3], true);
+}
+
+// And at its second one: v46 is v62 and the way of this step. Both hold one number in each lane. Changes nothing.
+void DuckGalleryCountHook(PPCVRegister& v61, PPCVRegister& v46) {
+  using namespace imaginatorsrecomp;
+  if (!g_log.load(std::memory_order_relaxed) || !t_tested.shot) return;
+  LogTest(std::exchange(t_tested, {}), v61.f32[3], v61.f32[3] <= v46.f32[3]);
+}
+
+// log_duck_gallery, where Havok tells the game that something entered a trigger (sub_834A30A0): r6 and r7 = the records of
+// the two bodies, as in the pair test. Changes nothing.
+void DuckGalleryEnteredHook(PPCRegister& r6, PPCRegister& r7) {
+  using namespace imaginatorsrecomp;
+  if (!g_log.load(std::memory_order_relaxed)) return;
+  auto* memory = rex::system::kernel_state()->memory();
+  const uint32_t one = LoadAddress(memory->TranslateVirtual<const uint8_t*>(r6.u32 + kPairBody));
+  const uint32_t two = LoadAddress(memory->TranslateVirtual<const uint8_t*>(r7.u32 + kPairBody));
+  int shot = ShotNumber(one, false);
+  const uint32_t target = shot ? two : one;
+  if (!shot) shot = ShotNumber(two, false);
+  if (shot) REXLOG_INFO("Duck shot {} at {:08X}: entered", shot, target);
 }
