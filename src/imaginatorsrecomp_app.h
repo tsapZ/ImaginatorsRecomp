@@ -375,6 +375,9 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     // The first older Skylander picked: they are weaker in this game, and a switch takes that off
     // (src/hooks/toy_year_damage_hook.cpp).
     skylanders::SetOlderSkylanderHint({"Imaginators", "older_skylanders_full_strength", "older_skylanders_hint"});
+    // Without the title update the game has no rewards for the two packs' blue chests and calls them "already emptied"
+    // (#35, read from its reward data): the menu says what they need.
+    skylanders::SetTitleUpdateMissing(skylanders::xex::OwnTitleUpdate(SKYLANDERS_XEX_SHA256).empty());
     // The portal menu's options (shown games, only my figures) go into the settings file.
     skylanders::SetPortalMenuConfigPath(settings_path_);
     // L3 + R3 or F9: which controller plays as which player.
