@@ -174,6 +174,8 @@ void Open(PPCContext& ctx, uint8_t* base) {
   for (uint32_t k = 0; k < kTexts; ++k) {
     at[k] = g_memory + 16 + k * kLine;
     text[k] = skylanders::texts::PlainSpaces(std::move(text[k]));
+    // The buttons' font has no comma: a box stood in "Non, merci" (laptop run lang_im_1228).
+    if (k >= 2) std::erase(text[k], ',');
     std::memset(base + at[k], 0, kLine);
     std::memcpy(base + at[k], text[k].data(), std::min<size_t>(text[k].size(), kLine - 1));
   }
