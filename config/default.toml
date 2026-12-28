@@ -128,6 +128,17 @@ name = "KeepHeroicChallengesHook"
 registers = ["r3", "r5", "r30"]
 jump_address_on_true = 0x82D654E4
 
+# 0x82DA166C is lfs f0,60(r3) in sub_82DA14E8, a CRelativeCamera's update: r3 is the level's CZoneInfo from sub_82D82B50,
+# which is 0 while the level has none. The same code crashed in SuperChargers after a level change that didn't begin; found
+# here by reading (2026-12-28), not seen in a run. src/hooks/relative_camera_guard_hook.cpp then jumps over the two loads
+# from it and their stores. Safe: the state they go into (r31, the camera's own, +48 in it) keeps the values of the frame
+# before, and it only acts where the game would read address 0x3C.
+[[midasm_hook]]
+address = 0x82DA166C
+name = "RelativeCameraGuardHook"
+registers = ["r3"]
+jump_address_on_true = 0x82DA167C
+
 # 0x82DFCDF8 is in the updaters' update sub_82DFCDC8, the first compare of the interval (f0) after the time since the
 # last call (f13) was stored. 0x82DFCE58 is the function's end. True only for the intervals -30 and -31, which only the hook
 # above gives: -30 (the wrecking ball's detector) until 1/30 s has gone by, -31 (hamster wheels, flipping platforms and more,
