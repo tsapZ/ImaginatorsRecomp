@@ -108,6 +108,7 @@
 #include "portal/centred_picture.h"
 #include "portal/figure_catalog.h"
 #include "portal/soul_gem_frame.h"
+#include "portal/texts.h"
 #include "portal_rex/portal_menu.h"
 #include "portal_rex/run_rules.h"
 
@@ -206,6 +207,7 @@ struct BattleClass {
   const char* german;
   const char* english;
 };
+// texts: 3 with 2
 constexpr BattleClass kClasses[] = {
     {"Sword", "Knight", "Ritter", "Knight"},
     {"Thrown", "Ninja", "Ninja", "Ninja"},
@@ -765,15 +767,16 @@ std::optional<skylanders::FigureTrait> Trait(uint16_t id) {
     if (auto it = g_toys.find(id); it != g_toys.end()) terrain = it->second.terrain;
     if (auto it = g_classes.find(id); it != g_classes.end()) battle_class = it->second;
   }
+  using skylanders::texts::Pick;
   const bool german = skylanders::menu_draw::GermanText();
   if (battle_class) {
     const BattleClass& c = kClasses[*battle_class];
-    return skylanders::FigureTrait{"class:" + std::string(c.picture), german ? c.german : c.english};
+    return skylanders::FigureTrait{"class:" + std::string(c.picture), Pick(german, c.english, c.german)};
   }
   switch (terrain) {
-    case 1: return skylanders::FigureTrait{"vehicle:land", german ? "Landfahrzeug" : "Land Vehicle"};
-    case 2: return skylanders::FigureTrait{"vehicle:sky", german ? "Himmelsfahrzeug" : "Sky Vehicle"};
-    case 3: return skylanders::FigureTrait{"vehicle:sea", german ? "Seefahrzeug" : "Sea Vehicle"};
+    case 1: return skylanders::FigureTrait{"vehicle:land", Pick(german, "Land Vehicle", "Landfahrzeug")};
+    case 2: return skylanders::FigureTrait{"vehicle:sky", Pick(german, "Sky Vehicle", "Himmelsfahrzeug")};
+    case 3: return skylanders::FigureTrait{"vehicle:sea", Pick(german, "Sea Vehicle", "Seefahrzeug")};
     default: return std::nullopt;
   }
 }
@@ -787,7 +790,7 @@ std::optional<skylanders::FigureTrait> CrystalTrait(uint16_t id, uint16_t varian
     if (number != *stats.battle_class) continue;
     const BattleClass& c = kClasses[index];
     const bool german = skylanders::menu_draw::GermanText();
-    return skylanders::FigureTrait{"class:" + std::string(c.picture), german ? c.german : c.english};
+    return skylanders::FigureTrait{"class:" + std::string(c.picture), skylanders::texts::Pick(german, c.english, c.german)};
   }
   return std::nullopt;
 }
