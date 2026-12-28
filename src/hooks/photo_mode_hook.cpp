@@ -24,6 +24,7 @@
 //     and the four matrices are the photo camera's, built with the game's own functions. The first update afterwards
 //     makes them all new.
 
+#include "hooks/free_camera_hook.h"
 #include "hooks/photo_marks_hook.h"
 #include "hooks/photo_mode_hook.h"
 #include "hooks/photo_walls_hook.h"
@@ -111,7 +112,7 @@ bool Begin(PPCContext& ctx, uint8_t* base, uint32_t camera) {
     skylanders::EndPhotoMode("the camera can't be read");
     return false;
   }
-  g_first.fov = skylanders::portal::VerticalFov(angle, aspect);
+  g_first.fov = skylanders::portal::VerticalFov(imaginatorsrecomp::FreeCameraAngle(camera, angle), aspect);
   g_camera = camera;
   LoadModel(base, camera, g_model);
   SetStill(ctx, base, true);
@@ -219,6 +220,7 @@ REX_HOOK_RAW(sub_82F48AC0) {
     return;
   }
   __imp__sub_82F48AC0(ctx, base);
+  imaginatorsrecomp::TurnFreeCamera(ctx, base, camera);
 }
 
 // 0x82F69008 in sub_82F68C48: f12 is the time an object that may move in a pause gets for this frame.

@@ -39,6 +39,7 @@
 #include "game/toy_upgrades.h"
 #include "dev/gpu_diagnostics.h"
 #include "localization.h"
+#include "portal_rex/free_camera.h"
 #include "portal_rex/achievements_ui.h"
 #include "portal_rex/closing.h"
 #include "portal_rex/discord_presence.h"
@@ -272,6 +273,7 @@ class ImaginatorsrecompApp : public rex::ReXApp {
         [this]() -> rex::system::AchievementManager* {
           return runtime() && runtime()->kernel_state() ? &achievements() : nullptr;
         });
+    skylanders::free_camera::Install(runtime()->input_system());
     skylanders::dev::InstallInputScript(
         runtime()->input_system(), runtime()->memory(),
         [this]() -> uint64_t {

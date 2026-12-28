@@ -30,8 +30,10 @@
 #include <rex/system/kernel_state.h>
 
 #include "dev/where.h"
+#include "hooks/free_camera_hook.h"
 #include "hooks/seller_hook.h"
 #include "hooks/gem_mark_hook.h"
+#include "portal_rex/free_camera.h"
 #include "portal_rex/player_places.h"
 #include "portal/run_logic.h"
 #include "portal/slot_saves.h"
@@ -217,6 +219,9 @@ REX_HOOK_RAW(sub_82EEB308) {
     if (imaginatorsrecomp::SellerWanted() || seller) {
       seller = imaginatorsrecomp::SellerWanted();
       imaginatorsrecomp::SellerFrame(ctx, base, skylanders::dev::ArchiveLevel(), PlayerOf(base, entity));
+    }
+    if (skylanders::free_camera::Wanted() && !relative && PlayerOf(base, entity) == 0) {
+      imaginatorsrecomp::NoteCameraPlayer(x, y, LoadFloat(base, entity + 24));
     }
     // In a vehicle the place is the seat's, in the vehicle: none then.
     if (!relative && skylanders::PlayerPlacesWanted()) {
