@@ -35,6 +35,7 @@ constexpr uint32_t kSerial = 0x0C;        // _serialNumber: the first four bytes
 constexpr uint32_t kState = 0x74;        // _state
 constexpr uint32_t kNextState = 0x78;    // _nextState, after a wait
 constexpr uint32_t kWaits = 1, kIdle = 20;
+constexpr uint32_t kReadAgain = 2, kResetOwner = 15;  // after a reset or a recovery; a reset's last block
 constexpr uint32_t kPending = 0xA4D;     // _pendingWrite
 constexpr uint32_t kBlocked = 0xA90;     // _blockWrite
 constexpr uint32_t kWriteAtOnce = 0xA93; // _forceInstantNextWrite
@@ -49,8 +50,11 @@ REX_HOOK_RAW(sub_82D6AA08) {
   if (tag[kHeaderReady]) {
     const bool pending = tag[kPending] && !tag[kBlocked];
     const uint32_t serial = rex::memory::load_and_swap<uint32_t>(tag + kSerial);
-    const bool writes = tag[kWriting] || (rex::memory::load_and_swap<uint32_t>(tag + kState) == kWaits &&
-                                          rex::memory::load_and_swap<uint32_t>(tag + kNextState) == kIdle);
+    // Not only a save goes on after _isWriting: a reset writes its blocks, then the owner's, and reads all again.
+    const uint32_t state = rex::memory::load_and_swap<uint32_t>(tag + kState);
+    const uint32_t next = rex::memory::load_and_swap<uint32_t>(tag + kNextState);
+    const bool writes = tag[kWriting] || state == kResetOwner ||
+                        (state == kWaits && (next == kIdle || next == kResetOwner || next == kReadAgain));
     const bool now = skylanders::portal::GameFigureSaves().Report(serial, pending || writes, true);
     if (now && pending) tag[kWriteAtOnce] = 1;
   }
