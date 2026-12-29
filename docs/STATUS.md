@@ -10,9 +10,9 @@ Updated at the end of every session. Only record what a build actually did.
 | Game data | disc extracted into `rom/` (5287 files), `default.xex` hash pinned |
 | SDK | our fork `tsapZ/rexglue-sdk`, branch `skylanders`, shared with the other games |
 | Codegen | works with 30 `config/default.toml` entries (function starts the analyzer put one instruction late) and one hook (the movie skip) |
-| Boot | ✅ the Activision and Toys for Bob logos (skipped by default, `skip_intro`), the title screen ("Pulsa START", version 1.0.0), the licence agreement (48 pages in Spanish, 52 in German, accepted with **Y**), the save slots, the difficulty, a new game's opening cutscene (Y skips; `skip_opening_movie` skips it, off by default) |
-| In-game | ✅ the first level with a figure on the emulated portal: Spyro (a Spyro's Adventure figure) in the jungle with the HUD (portrait, health bar), checked by script |
-| Portal menu | ✅ opens with Guide; shows the game's own collection icons for every toy, each figure's variant where the game has one; opens by itself when the game asks for a Skylander, the portal check on the "too many" screens; a sensei's card shows its battle class (the game's medallion and name), a vehicle's its terrain; the details view shows the hat (name and stats; the disc has only three hat pictures) and every Skylander's upgrade tree with the game's pictures and prices |
+| Boot | the Activision and Toys for Bob logos (skipped by default, `skip_intro`), the title screen ("Pulsa START", version 1.0.0), the licence agreement (48 pages in Spanish, 52 in German, accepted with **Y**), the save slots, the difficulty, a new game's opening cutscene (Y skips; `skip_opening_movie` skips it, off by default) |
+| In-game | the first level with a figure on the emulated portal: Spyro (a Spyro's Adventure figure) in the jungle with the HUD (portrait, health bar), checked by script |
+| Portal menu | opens with Guide; shows the game's own collection icons for every toy, each figure's variant where the game has one; opens by itself when the game asks for a Skylander, the portal check on the "too many" screens; a sensei's card shows its battle class (the game's medallion and name), a vehicle's its terrain; the details view shows the hat (name and stats; the disc has only three hat pictures) and every Skylander's upgrade tree with the game's pictures and prices |
 | Languages | this disc has **Spanish and Italian only**; English or German (menus, texts, subtitles, the title screen, the licence, voices, movies) from a PS3 disc: in Core of Light (Settings > Imaginators language, also French) or with tools/add_language.py (called german_text.py before; both make the same files, checked byte for byte 2026-10-26); docs/game/imaginators.md |
 
 ## 2026-10-21: session log
@@ -979,3 +979,7 @@ above and docs/roadmap.md.
 ## 2026-12-27: shared libraries
 
 - Game mode switches with random Soul Gems and Adventure Packs, photo mode in all six games, safer figure saves
+
+## 2026-12-29: shared libraries
+
+- Our menus in ten more languages, the rules of a run are chosen before it starts, Spyro shadows without blocks, the balls of Midnight Museum roll as on the console
