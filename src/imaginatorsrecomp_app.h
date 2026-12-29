@@ -226,6 +226,9 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     }
     // The games whose figures this one reads (later games' figures it doesn't know).
     SetDefault("portal_menu_games", "Spyro's Adventure;Giants;Swap Force;Trap Team;SuperChargers;Imaginators");
+    // Trap Team's traps do nothing here: picked in the menu (Trap Team > Traps) one took the Skylander off and the game asked for one
+    // (2026-12-28, seen in Imaginators). One on the real portal still stays beside the Skylander (StandsBeside).
+    SetDefault("portal_menu_hidden_categories", "Traps");
     // For the launcher (Core of Light): the settings menu's pages with their values as a file,
     // then quit, before a window opens (--settings_schema, settings_schema.h).
     skylanders::WriteSettingsSchemaIfRequested(
@@ -375,6 +378,9 @@ class ImaginatorsrecompApp : public rex::ReXApp {
     // The first older Skylander picked: they are weaker in this game, and a switch takes that off
     // (src/hooks/toy_year_damage_hook.cpp).
     skylanders::SetOlderSkylanderHint({"Imaginators", "older_skylanders_full_strength", "older_skylanders_hint"});
+    // Without the title update the game has no rewards for the two packs' blue chests and calls them "already emptied"
+    // (#35, read from its reward data): the menu says what they need.
+    skylanders::SetTitleUpdateMissing(skylanders::xex::OwnTitleUpdate(SKYLANDERS_XEX_SHA256).empty());
     // The portal menu's options (shown games, only my figures) go into the settings file.
     skylanders::SetPortalMenuConfigPath(settings_path_);
     // L3 + R3 or F9: which controller plays as which player.

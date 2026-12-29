@@ -89,6 +89,7 @@ set(IMAGINATORSRECOMP_SOURCES
     src/hooks/shop_dialog_hook.cpp
     src/hooks/skip_talks_hook.cpp
     src/hooks/stuck_falling_hook.cpp
+    src/hooks/physics_rest_hook.cpp
     src/hooks/tick_rest_hook.cpp
     src/hooks/toy_year_damage_hook.cpp
     src/hooks/ultrawide_hook.cpp
