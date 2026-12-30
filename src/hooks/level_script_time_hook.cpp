@@ -11,6 +11,12 @@
 //   - Many parts of the levels, listed in level_script_time_table.h: bridges, lifts and geysers that go up and down with
 //     a sine whose angle gets a fixed step per frame, hamster wheels and flipping platforms with speed and damping per
 //     frame, the coil that is shaken loose, the arcade tank, the water cannon and two parts in the air.
+//   - A vulture the ball hits (Level_503_Vulture_Heavy_WreckingBall) gets one impulse, up and away, and its collision is
+//     switched off in the same breath. The floor it stands on goes on braking it for as long as they still touch: on the
+//     console one frame, for the first one takes it 37 units up (it keeps 93 % of its speed); at 144 FPS that is 8
+//     units, the floor holds it for 12 frames and 16 % are left, so it only shuffles and gets up again (measured
+//     2026-12-30: 690 units a second away at 30 FPS, 200 at 60, 140 at 144). VultureKnock below takes it as far as the
+//     console's first frame would, at once.
 // All four steering additions sit in the stick listener's "holding" callback. It comes once a frame: the game's update
 // sub_82A43120, called by the main loop, updates the listeners' system once (sub_82903698), that every listener once
 // (CInputListener's sub_829032A0), and sub_828EE478 there calls "holding" once while the stick is off its middle.
@@ -38,6 +44,7 @@
 
 #include <rex/hook.h>
 #include <rex/logging.h>
+#include <rex/memory/utils.h>
 #include <rex/ppc/context.h>
 #include <rex/system/kernel_state.h>
 
@@ -51,6 +58,8 @@ constexpr float kWindowMark = -30.0f;
 constexpr uint32_t kWindowMarkBits = 0xC1F00000;
 constexpr float kConsoleFrameMark = -31.0f;
 constexpr uint32_t kConsoleFrameMarkBits = 0xC1F80000;
+// The script's impulse on a vulture is 150000 times a direction whose z it sets to 2; nothing else in the level comes near.
+constexpr float kVultureUp = 250000.0f;
 constexpr float kWindowSeconds = 0.028f;  // one frame at 30 FPS, two at 60, five at 144
 
 // The CClock object's pointer, and its _gameFrameTime in seconds (0.001 to 0.1, times the game's speed).
@@ -217,6 +226,47 @@ REX_HOOK_RAW(sub_828EF040) {
   g_console_frames_due += FrameSeconds() * 30.0f;
   g_console_frame = g_console_frames_due > 0.98f;  // 1/30 s is never exactly that long
   if (g_console_frame) g_console_frames_due = std::min(g_console_frames_due - 1.0f, 1.0f);
+}
+
+extern "C" void __imp__sub_82F9C1A8(PPCContext& __restrict ctx, uint8_t* base);
+extern "C" void sub_825FB138(PPCContext& __restrict ctx, uint8_t* base);
+
+// CPhysicsNodes::applyImpulse on a body's centre: r3 = the entity's physics part (+12 the entity), r4 = the impulse. The
+// game adds impulse / mass to the entity's speed (+68, units a second). For the hit vulture the rest of the console's
+// first frame follows at once: its place (+16) goes on by speed * (1/30 s - this frame's time), through the game's own
+// setter (sub_825FB138, CEntity's position: it marks the entity as moved, and the physics take it over).
+REX_HOOK_RAW(sub_82F9C1A8) {
+  using namespace imaginatorsrecomp;
+  auto load = [base](uint32_t at) {
+    const uint32_t bits = rex::memory::load_and_swap<uint32_t>(base + at);
+    float value;
+    std::memcpy(&value, &bits, 4);
+    return value;
+  };
+  const uint32_t part = ctx.r3.u32, impulse = ctx.r4.u32;
+  const bool vulture = WreckingBallInTime() && load(impulse + 8) > kVultureUp;
+  __imp__sub_82F9C1A8(ctx, base);
+  const float rest = 1.0f / 30.0f - FrameSeconds();
+  if (!vulture || rest < 0.004f) return;
+  const uint32_t entity = rex::memory::load_and_swap<uint32_t>(base + part + 12);
+  if (!entity) return;
+  const PPCContext saved = ctx;
+  ctx.r1.u32 -= 128;
+  const uint32_t place = ctx.r1.u32 + 96;
+  for (uint32_t i = 0; i < 12; i += 4) {
+    const float to = load(entity + 16 + i) + load(entity + 68 + i) * rest;
+    uint32_t bits;
+    std::memcpy(&bits, &to, 4);
+    rex::memory::store_and_swap<uint32_t>(base + place + i, bits);
+  }
+  ctx.r3.u64 = entity;
+  ctx.r4.u64 = place;
+  sub_825FB138(ctx, base);
+  ctx = saved;
+#if defined(SKYLANDERS_DEVKIT)
+  REXLOG_INFO("Vulture knock: {:08X} on by {:.3f} s, speed {:.0f} {:.0f} {:.0f}", entity, rest, load(entity + 68),
+              load(entity + 72), load(entity + 76));
+#endif
 }
 
 // In the updaters' update (sub_82DFCDC8), before it asks whether the callback is due: f0 = the interval, f13 = the time
