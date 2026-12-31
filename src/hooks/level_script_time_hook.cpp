@@ -11,6 +11,11 @@
 //   - Many parts of the levels, listed in level_script_time_table.h: bridges, lifts and geysers that go up and down with
 //     a sine whose angle gets a fixed step per frame, hamster wheels and flipping platforms with speed and damping per
 //     frame, the coil that is shaken loose, the arcade tank, the water cannon and two parts in the air.
+//   - A vulture the ball hits (Level_503_Vulture_Heavy_WreckingBall) gets one impulse, up and away, and its collision is
+//     switched off in the same breath. A contact it has at that moment lives on for a while (0.04 to 0.1 s) and takes speed
+//     from it in every physics step: one step at 30 FPS, a dozen at 144, so there it only shuffles and gets up again
+//     (measured 2026-12-30: 690 units a second away at 30 FPS, 200 at 60, 140 at 144). The knocks below give it the speed
+//     it has on the console after that first step, again in each frame, until a frame leaves it that speed.
 // All four steering additions sit in the stick listener's "holding" callback. It comes once a frame: the game's update
 // sub_82A43120, called by the main loop, updates the listeners' system once (sub_82903698), that every listener once
 // (CInputListener's sub_829032A0), and sub_828EE478 there calls "holding" once while the stick is off its middle.
@@ -38,6 +43,7 @@
 
 #include <rex/hook.h>
 #include <rex/logging.h>
+#include <rex/memory/utils.h>
 #include <rex/ppc/context.h>
 #include <rex/system/kernel_state.h>
 
@@ -51,6 +57,8 @@ constexpr float kWindowMark = -30.0f;
 constexpr uint32_t kWindowMarkBits = 0xC1F00000;
 constexpr float kConsoleFrameMark = -31.0f;
 constexpr uint32_t kConsoleFrameMarkBits = 0xC1F80000;
+// The script's impulse on a vulture is 150000 times a direction whose z it sets to 2; nothing else in the level comes near.
+constexpr float kVultureUp = 250000.0f;
 constexpr float kWindowSeconds = 0.028f;  // one frame at 30 FPS, two at 60, five at 144
 
 // The CClock object's pointer, and its _gameFrameTime in seconds (0.001 to 0.1, times the game's speed).
@@ -172,6 +180,7 @@ float FrameSeconds() {
 
 // Whether the open level's scripts measure the ball in time (frame_rate_hook.cpp needs no hold for it then).
 bool WreckingBallInTime() { return g_wrecking_ball_in_time.load(std::memory_order_relaxed); }
+bool WreckingBallLevelOpen();  // frame_rate_hook.cpp
 // Whether the duck gallery's gun turns by time. Its shots' reach is duck_gallery_hook.cpp's part.
 bool DuckGalleryAimInTime() { return g_gallery_in_time.load(std::memory_order_relaxed); }
 
@@ -208,6 +217,76 @@ void LevelScriptTimeHook(PPCRegister& r17) {
   }
 }
 
+extern "C" void __imp__sub_82F9C1A8(PPCContext& __restrict ctx, uint8_t* base);
+
+namespace imaginatorsrecomp {
+namespace {
+
+// What the console's first step leaves of a knock (measured at 30 FPS: away 540 to 575 of 1000, up 1112 of 3003).
+constexpr float kKnockAway = 0.56f;
+constexpr float kKnockUp = 0.37f;
+constexpr float kKnockLongest = 0.3f;    // the bird is taken out of the level 1.25 s after the hit
+constexpr float kGravity = 1000.0f;      // units per second and second, as the flying birds fall
+
+struct Knock {
+  uint32_t part;    // the physics part, 0 = free
+  uint32_t entity;  // its entity then
+  float speed[3];
+  float seconds;    // since the hit
+};
+Knock g_knocks[8] = {};
+uint32_t g_knock_next = 0;
+int g_knock_count = 0;
+
+float GuestFloat(uint8_t* base, uint32_t at) {
+  const uint32_t bits = rex::memory::load_and_swap<uint32_t>(base + at);
+  float value;
+  std::memcpy(&value, &bits, 4);
+  return value;
+}
+
+// Once a frame, before the game's update: a bird whose last step took speed from it gets it again, as its entity's speed (+68),
+// which the game's applyImpulse (sub_82F9C1A8) then gives the body, with an impulse of nothing on top. (To the body alone it does
+// nothing, the game gives a body its entity's speed in each frame; measured 2026-12-31.) Done when a step left it (nearly) all:
+// the contact is over and it flies as on the console.
+void KnocksGoOn(PPCContext& ctx, uint8_t* base) {
+  for (Knock& knock : g_knocks) {
+    if (!knock.part) continue;
+    const float frame = FrameSeconds();
+    knock.seconds += frame;
+    // The level may have gone since the hit, and the part with it.
+    const bool alive = WreckingBallLevelOpen() && ReadGuest32(rex::system::kernel_state()->memory(), knock.part + 12) == knock.entity;
+    const float up = alive ? GuestFloat(base, knock.entity + 76) : 0.0f;
+    const bool flies = up > 0.8f * knock.speed[2] && knock.seconds > 1.5f * frame;
+#if defined(SKYLANDERS_DEVKIT)
+    REXLOG_INFO("Vulture knock: {:08X} at {:.3f} s, up {:.0f} of {:.0f}{}", knock.entity, knock.seconds, up, knock.speed[2],
+                flies ? ", flies" : "");
+#endif
+    if (!alive || flies || knock.seconds > kKnockLongest) {
+      knock.part = 0;
+      --g_knock_count;
+      continue;
+    }
+    knock.speed[2] -= kGravity * frame;
+    const PPCContext saved = ctx;
+    ctx.r1.u32 -= 144;
+    const uint32_t nothing = ctx.r1.u32 + 96;
+    for (uint32_t i = 0; i < 4; ++i) rex::memory::store_and_swap<uint32_t>(base + nothing + 4 * i, 0u);
+    for (uint32_t i = 0; i < 3; ++i) {
+      uint32_t bits;
+      std::memcpy(&bits, &knock.speed[i], 4);
+      rex::memory::store_and_swap<uint32_t>(base + knock.entity + 68 + 4 * i, bits);
+    }
+    ctx.r3.u64 = knock.part;
+    ctx.r4.u64 = nothing;
+    __imp__sub_82F9C1A8(ctx, base);
+    ctx = saved;
+  }
+}
+
+}  // namespace
+}  // namespace imaginatorsrecomp
+
 // The clock's update, once at the start of every frame of the game (it sets CClock's times): which of the frames are the
 // console's 30 a second. Below 30 FPS every one is. What is left over counts for the next one, or 75 FPS would give 25 a
 // second and 40 only 20; at most one frame of it, so that a slow stretch isn't caught up on afterwards.
@@ -217,6 +296,24 @@ REX_HOOK_RAW(sub_828EF040) {
   g_console_frames_due += FrameSeconds() * 30.0f;
   g_console_frame = g_console_frames_due > 0.98f;  // 1/30 s is never exactly that long
   if (g_console_frame) g_console_frames_due = std::min(g_console_frames_due - 1.0f, 1.0f);
+  if (g_knock_count) KnocksGoOn(ctx, base);
+}
+
+// The physics part's applyImpulse (r3 = the part, +12 its entity, +44 its body's handle; r4 = the impulse). Remembers a vulture's
+// knock: the speed the game gives it (the entity's, +68, written back by this function) as the console's first step leaves it.
+REX_HOOK_RAW(sub_82F9C1A8) {
+  using namespace imaginatorsrecomp;
+  const uint32_t part = ctx.r3.u32, impulse = ctx.r4.u32;
+  // The scripts stay in time for good once they are loaded, so the level is asked too: elsewhere vehicles get such impulses.
+  const bool vulture = WreckingBallInTime() && GuestFloat(base, impulse + 8) > kVultureUp && WreckingBallLevelOpen();
+  __imp__sub_82F9C1A8(ctx, base);
+  if (!vulture || FrameSeconds() > 0.029f) return;
+  const uint32_t entity = rex::memory::load_and_swap<uint32_t>(base + part + 12);
+  if (!entity) return;
+  Knock& knock = g_knocks[g_knock_next++ % std::size(g_knocks)];
+  if (!knock.part) ++g_knock_count;
+  knock = {part, entity, {GuestFloat(base, entity + 68) * kKnockAway, GuestFloat(base, entity + 72) * kKnockAway,
+                         GuestFloat(base, entity + 76) * kKnockUp}, 0.0f};
 }
 
 // In the updaters' update (sub_82DFCDC8), before it asks whether the callback is due: f0 = the interval, f13 = the time
