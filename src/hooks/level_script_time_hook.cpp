@@ -216,7 +216,7 @@ void LevelScriptTimeHook(PPCRegister& r17) {
   }
 }
 
-extern "C" void sub_82912058(PPCContext& __restrict ctx, uint8_t* base);
+extern "C" void __imp__sub_82F9C1A8(PPCContext& __restrict ctx, uint8_t* base);
 
 namespace imaginatorsrecomp {
 namespace {
@@ -244,9 +244,10 @@ float GuestFloat(uint8_t* base, uint32_t at) {
   return value;
 }
 
-// Once a frame, before the game's update: a bird whose last step took speed from it gets it again, through the function
-// applyImpulse itself gives a body its entity's speed with (sub_82912058: r3 = the handle, r4 = the speed). Done when a step
-// left it (nearly) all: the contact is over and it flies as on the console.
+// Once a frame, before the game's update: a bird whose last step took speed from it gets it again, as its entity's speed (+68),
+// which the game's applyImpulse (sub_82F9C1A8) then gives the body, with an impulse of nothing on top. (To the body alone it does
+// nothing, the game gives a body its entity's speed in each frame; measured 2026-12-31.) Done when a step left it (nearly) all:
+// the contact is over and it flies as on the console.
 void KnocksGoOn(PPCContext& ctx, uint8_t* base) {
   for (Knock& knock : g_knocks) {
     if (!knock.part) continue;
@@ -267,16 +268,16 @@ void KnocksGoOn(PPCContext& ctx, uint8_t* base) {
     knock.speed[2] -= kGravity * frame;
     const PPCContext saved = ctx;
     ctx.r1.u32 -= 144;
-    const uint32_t speed = ctx.r1.u32 + 96;
-    for (uint32_t i = 0; i < 4; ++i) {
-      const float value = i < 3 ? knock.speed[i] : 0.0f;
+    const uint32_t nothing = ctx.r1.u32 + 96;
+    for (uint32_t i = 0; i < 4; ++i) rex::memory::store_and_swap<uint32_t>(base + nothing + 4 * i, 0u);
+    for (uint32_t i = 0; i < 3; ++i) {
       uint32_t bits;
-      std::memcpy(&bits, &value, 4);
-      rex::memory::store_and_swap<uint32_t>(base + speed + 4 * i, bits);
+      std::memcpy(&bits, &knock.speed[i], 4);
+      rex::memory::store_and_swap<uint32_t>(base + knock.entity + 68 + 4 * i, bits);
     }
-    ctx.r3.u64 = knock.part + 44;
-    ctx.r4.u64 = speed;
-    sub_82912058(ctx, base);
+    ctx.r3.u64 = knock.part;
+    ctx.r4.u64 = nothing;
+    __imp__sub_82F9C1A8(ctx, base);
     ctx = saved;
   }
 }
@@ -296,7 +297,6 @@ REX_HOOK_RAW(sub_828EF040) {
   if (g_knock_count) KnocksGoOn(ctx, base);
 }
 
-extern "C" void __imp__sub_82F9C1A8(PPCContext& __restrict ctx, uint8_t* base);
 // The physics part's applyImpulse (r3 = the part, +12 its entity, +44 its body's handle; r4 = the impulse). Remembers a vulture's
 // knock: the speed the game gives it (the entity's, +68, written back by this function) as the console's first step leaves it.
 REX_HOOK_RAW(sub_82F9C1A8) {
