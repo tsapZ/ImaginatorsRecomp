@@ -516,3 +516,11 @@ registers = ["f12"]
 # Found 2026-12-26 from the class igVfxSpawnedEffect: its callers walk the manager's list of running effects. Safe: the bit
 # is only read in there and put back right after the call, so nothing of the game stays changed when the mode closes or
 # the level goes. The list of files is the igObjectStreamManager's at [0x8388DC54], only read, once when the mode opens.
+
+# A share per frame, src/hooks/step_share_hook.cpp. 0x82F1AF18 is fmadds f9,f10,f11,f12 in sub_82F1AD38 (the land vehicle's camera): from
+# 0.25 s after a drift on, the angle left (f12) loses the share f10 in each frame; f30 = the frame's seconds. Found by reading the
+# code for steps without seconds. Safe: the hook only changes that share, at 30 FPS to the same value.
+[[midasm_hook]]
+address = 0x82F1AF18
+name = "DriftCameraHook"
+registers = ["f10", "f30"]
