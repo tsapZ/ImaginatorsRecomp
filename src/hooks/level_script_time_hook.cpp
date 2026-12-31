@@ -180,6 +180,7 @@ float FrameSeconds() {
 
 // Whether the open level's scripts measure the ball in time (frame_rate_hook.cpp needs no hold for it then).
 bool WreckingBallInTime() { return g_wrecking_ball_in_time.load(std::memory_order_relaxed); }
+bool WreckingBallLevelOpen();  // frame_rate_hook.cpp
 // Whether the duck gallery's gun turns by time. Its shots' reach is duck_gallery_hook.cpp's part.
 bool DuckGalleryAimInTime() { return g_gallery_in_time.load(std::memory_order_relaxed); }
 
@@ -253,7 +254,8 @@ void KnocksGoOn(PPCContext& ctx, uint8_t* base) {
     if (!knock.part) continue;
     const float frame = FrameSeconds();
     knock.seconds += frame;
-    const bool alive = WreckingBallInTime() && rex::memory::load_and_swap<uint32_t>(base + knock.part + 12) == knock.entity;
+    // The level may have gone since the hit, and the part with it.
+    const bool alive = WreckingBallLevelOpen() && ReadGuest32(rex::system::kernel_state()->memory(), knock.part + 12) == knock.entity;
     const float up = alive ? GuestFloat(base, knock.entity + 76) : 0.0f;
     const bool flies = up > 0.8f * knock.speed[2] && knock.seconds > 1.5f * frame;
 #if defined(SKYLANDERS_DEVKIT)
@@ -302,7 +304,8 @@ REX_HOOK_RAW(sub_828EF040) {
 REX_HOOK_RAW(sub_82F9C1A8) {
   using namespace imaginatorsrecomp;
   const uint32_t part = ctx.r3.u32, impulse = ctx.r4.u32;
-  const bool vulture = WreckingBallInTime() && GuestFloat(base, impulse + 8) > kVultureUp;
+  // The scripts stay in time for good once they are loaded, so the level is asked too: elsewhere vehicles get such impulses.
+  const bool vulture = WreckingBallInTime() && GuestFloat(base, impulse + 8) > kVultureUp && WreckingBallLevelOpen();
   __imp__sub_82F9C1A8(ctx, base);
   if (!vulture || FrameSeconds() > 0.029f) return;
   const uint32_t entity = rex::memory::load_and_swap<uint32_t>(base + part + 12);

@@ -133,6 +133,9 @@ uint32_t ThirtyFpsInterval() {
 
 }  // namespace
 
+// Whether the level of the wrecking ball (the first section) is the one open now.
+bool WreckingBallLevelOpen() { return OpenSectionLevel() == 0; }
+
 // The section the hold is for now (a player's last report was in it, not too long ago, and its level is open), or -1.
 int HeldSection() {
   const int level = OpenSectionLevel();
