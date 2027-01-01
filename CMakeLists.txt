@@ -94,6 +94,7 @@ set(IMAGINATORSRECOMP_SOURCES
     src/hooks/tick_rest_hook.cpp
     src/hooks/toy_year_damage_hook.cpp
     src/hooks/ultrawide_hook.cpp
+    src/hooks/free_camera_hook.cpp
     src/hooks/where_hook.cpp
     src/hooks/keep_heroics_hook.cpp
     src/hooks/level_script_time_hook.cpp
